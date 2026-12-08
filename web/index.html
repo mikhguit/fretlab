@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAD — разбор песен для гитаристов</title>
+  <meta name="description" content="Локальный анализ песен: аккорды и гармония, MIDI-транскрипция, табулатуры для гитары, баса и барабанов.">
+  <link rel="stylesheet" href="/static/fonts/local.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230b0e13'/%3E%3Cpath d='M9 27c4-1 5-14 9-14s5 13 9 13 4-8 6-9' stroke='%23ffb454' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css?v=0.9.0">
+</head>
+<body>
+<div class="noise"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="LAD">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" fill="none"><path d="M9 27c4-1 5-14 9-14s5 13 9 13 4-8 6-9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="9" cy="27" r="2.2" fill="currentColor"/><circle cx="33" cy="17" r="2.2" fill="currentColor"/></svg>
+    </span>
+    <span class="brand-text">LAD<span class="brand-dot">.</span></span>
+    <span class="brand-sub">разбор для гитары</span>
+  </a>
+  <nav class="topnav">
+    <a href="#how">Как это работает</a>
+    <a href="#sources">Источники</a>
+    <span class="local-pill" id="healthPill"><i></i> локально</span>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="eyebrow-line"></span> анализ звука · MIDI · табы</div>
+      <h1>Разбери песню.<br><em>Сыграй её.</em></h1>
+      <p class="lede">Загрузите трек — LAD найдёт тональность и аккорды, разделит инструменты,
+        расшифрует партии и соберёт табулатуру в духе Guitar Pro: ритм, соло, бас, барабаны.</p>
+      <div class="hero-facts">
+        <div><strong>4</strong><span>партии в одном просмотре</span></div>
+        <div><strong>170</strong><span>аккордов распознаёт BTC</span></div>
+        <div><strong>0 ₽</strong><span>всё считается на вашем Mac</span></div>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="record">
+        <div class="record-ring r1"></div><div class="record-ring r2"></div><div class="record-ring r3"></div>
+        <div class="record-label"><span>LAD</span><small>side A · 33⅓</small></div>
+      </div>
+      <div class="floating-note n1">Am</div>
+      <div class="floating-note n2">F</div>
+      <div class="floating-note n3">C</div>
+      <div class="floating-note n4">G</div>
+      <div class="string-lines"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <section class="workspace" id="uploadView">
+    <div class="card upload-card">
+      <div class="card-head">
+        <div>
+          <div class="kicker">шаг 01</div>
+          <h2>Ваш трек</h2>
+        </div>
+        <span class="format-note">MP3 · WAV · FLAC · M4A · OGG · до 80 МБ</span>
+      </div>
+
+      <div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="Выбрать аудиофайл">
+        <input type="file" id="fileInput" accept=".mp3,.wav,.flac,.ogg,.m4a,.aac,.opus,.aiff,.aif" hidden>
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="drop-title">Перетащите аудио или <u>выберите файл</u></div>
+        <div class="drop-sub">Файл не покидает компьютер: анализ идёт локально</div>
+        <div class="file-chip" id="fileChip" hidden><span id="fileName"></span><button id="clearFile" type="button" aria-label="Убрать файл">×</button></div>
+      </div>
+
+      <div class="presets" id="presetBar">
+        <button class="preset" type="button" data-preset="draft">
+          <b>Черновик</b><span>очень быстро · грубо</span>
+        </button>
+        <button class="preset" type="button" data-preset="fast">
+          <b>Быстро</b><span>Basic Pitch · 4 стема</span>
+        </button>
+        <button class="preset active" type="button" data-preset="balance">
+          <b>Баланс</b><span>рекомендуется</span>
+        </button>
+        <button class="preset" type="button" data-preset="max">
+          <b>Максимум</b><span>MuScriptor medium · 6 стемов</span>
+        </button>
+      </div>
+      <div class="preset-note" id="presetNote">Баланс: Basic Pitch + Whisper small, 4 стема. Хороший компромисс.</div>
+
+      <details class="advanced" id="advancedOptions">
+        <summary>Дополнительные настройки <span id="advancedSummary">Баланс</span></summary>
+        <div class="options">
+        <label class="field">
+          <span>Разделение инструментов</span>
+          <select id="optStems">
+            <option value="htdemucs" selected>Demucs 4 стема — быстрее</option>
+            <option value="auto">Авто (Demucs, если установлен)</option>
+            <option value="htdemucs_6s">Demucs 6 стемов — гитара + пиано</option>
+            <option value="none">Без разделения — быстрее всего</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Доли и такты</span>
+          <select id="optBeats">
+            <option value="auto">Авто (BeatThis, если установлен)</option>
+            <option value="beatthis">BeatThis</option>
+            <option value="librosa">librosa</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Аккорды</span>
+          <select id="optChords">
+            <option value="auto">Авто (BTC)</option>
+            <option value="btc">BTC — нейросеть</option>
+            <option value="dsp">DSP-резерв</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Ноты</span>
+          <select id="optNotes">
+            <option value="basic_pitch" selected>Basic Pitch</option>
+            <option value="auto">Авто (Basic Pitch)</option>
+            <option value="basic_pitch">Basic Pitch</option>
+            <option value="muscriptor">MuScriptor — research</option>
+            <option value="dsp">pyin / DSP</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Барабаны</span>
+          <select id="optDrums">
+            <option value="auto">Авто (ADTOF, если установлен)</option>
+            <option value="adtof">ADTOF — research</option>
+            <option value="muscriptor">MuScriptor — research</option>
+            <option value="dsp">onset-эвристика</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Текст песни</span>
+          <select id="optLyrics">
+            <option value="auto">Авто (Whisper, если установлен)</option>
+            <option value="whisper">Whisper</option>
+            <option value="off">Не распознавать</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Модель текста</span>
+          <select id="optLyricsModel">
+            <option value="small" selected>Whisper small — баланс</option>
+            <option value="base">Whisper base — быстро</option>
+            <option value="medium">Whisper medium — точнее</option>
+            <option value="large-v3-turbo">Whisper large-v3-turbo — максимум</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>MuScriptor модель</span>
+          <select id="optMuscriptorModel">
+            <option value="small" selected>small — быстрее</option>
+            <option value="medium">medium — точнее</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Язык текста</span>
+          <select id="optLyricsLang">
+            <option value="auto">Авто</option>
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+            <option value="uk">Українська</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Строй</span>
+          <select id="optTuning">
+            <option value="standard">Standard E</option>
+            <option value="drop_d">Drop D</option>
+            <option value="half_down">Half-step down</option>
+            <option value="open_g">Open G</option>
+            <option value="dadgad">DADGAD</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Сложность табов</span>
+          <select id="optDifficulty">
+            <option value="standard">Как звучит</option>
+            <option value="easy">Проще: открытые формы</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Капо</span>
+          <select id="optCapo">
+            <option value="0">Без капо</option>
+            <option value="1">1 лад</option><option value="2">2 лад</option><option value="3">3 лад</option>
+            <option value="4">4 лад</option><option value="5">5 лад</option><option value="7">7 лад</option>
+          </select>
+        </label>
+        </div>
+      </details>
+
+      <div class="upload-actions">
+        <button class="btn btn-primary" id="analyzeBtn" disabled>
+          <span>Разобрать трек</span>
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn btn-ghost" id="demoBtn">Посмотреть на демо</button>
+        <span class="hint" id="uploadHint">Сначала выберите файл</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="progress-panel" id="progressPanel" hidden>
+    <div class="progress-head">
+      <div>
+        <div class="kicker">анализ</div>
+        <h2 id="progressTitle">Слушаем трек…</h2>
+      </div>
+      <div class="progress-num"><span id="progressPct">0</span>%</div>
+    </div>
+    <div class="progress-track"><div id="progressBar"></div></div>
+    <div class="progress-msg" id="progressMsg">Подготовка</div>
+    <ol class="stage-list" id="stageList">
+      <li data-stage="decode"><i></i>Декодирование</li>
+      <li data-stage="beats"><i></i>Темп и такты</li>
+      <li data-stage="chords"><i></i>Аккорды</li>
+      <li data-stage="stems"><i></i>Инструменты</li>
+      <li data-stage="transcribe"><i></i>Ноты</li>
+      <li data-stage="drums"><i></i>Барабаны</li>
+      <li data-stage="lyrics"><i></i>Текст</li>
+      <li data-stage="tabs"><i></i>Табулатуры</li>
+      <li data-stage="done"><i></i>Готово</li>
+    </ol>
+  </section>
+
+  <section class="error-panel" id="errorPanel" hidden>
+    <strong>Не получилось разобрать трек.</strong>
+    <p id="errorText"></p>
+    <button class="btn btn-ghost" id="errorRetry">Попробовать другой файл</button>
+  </section>
+
+  <section class="result" id="resultView" hidden>
+    <div class="result-head">
+      <div class="result-title">
+        <div class="kicker" id="resultKicker">разбор готов</div>
+        <h2 id="songTitle">—</h2>
+        <p id="songArtist"></p>
+      </div>
+      <div class="result-right">
+        <button class="btn btn-ghost btn-small" id="newTrackBtn">Новый трек</button>
+        <div class="result-badges">
+        <div class="badge"><span>Тональность</span><strong id="badgeKey">—</strong></div>
+        <div class="badge"><span>Темп</span><strong id="badgeTempo">—</strong></div>
+        <div class="badge"><span>Длительность</span><strong id="badgeDuration">—</strong></div>
+        <div class="badge"><span>Размер</span><strong id="badgeMeter">4/4</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="main-col">
+        <div class="card harmony-card">
+          <div class="card-head compact">
+            <div>
+              <div class="kicker">гармония</div>
+              <h3>Аккорды по времени</h3>
+            </div>
+            <div class="legend" id="sectionLegend"></div>
+          </div>
+          <div class="chord-ribbon" id="chordRibbon"></div>
+          <div class="harmony-foot">
+            <span id="capoHint"></span>
+            <span id="keyHint"></span>
+          </div>
+        </div>
+
+        <div class="card lyrics-card" id="lyricsCard" hidden>
+          <div class="card-head compact">
+            <div>
+              <div class="kicker">текст</div>
+              <h3>Текст с аккордами <span class="lyrics-lang" id="lyricsLang"></span></h3>
+            </div>
+            <div class="lyrics-downloads">
+              <a class="lyrics-download" id="downloadLrc" href="#" download>LRC</a>
+              <a class="lyrics-download" id="downloadSheet" href="#" download>TXT</a>
+              <a class="lyrics-download" id="downloadChordpro" href="#" download>CHO</a>
+              <button class="lyrics-edit-btn" id="editLyrics" type="button">Исправить</button>
+              <button class="lyrics-edit-btn save" id="saveLyrics" type="button" hidden>Сохранить</button>
+              <button class="lyrics-edit-btn" id="cancelLyrics" type="button" hidden>Отмена</button>
+            </div>
+          </div>
+          <div class="lyrics-list" id="lyricsList"></div>
+          <p class="legal">Текст распознан локально и может содержать ошибки. Не публикуйте чужие тексты без прав.</p>
+        </div>
+
+        <div class="card tab-card">
+          <div class="tab-toolbar">
+            <div class="toolbar-group">
+              <button class="icon-btn play" id="playBtn" title="Играть / пауза">
+                <svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+                <svg class="ic-pause" viewBox="0 0 24 24" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+              </button>
+              <span class="time" id="timeLabel">0:00 / 0:00</span>
+              <span class="now-chord" id="nowChord"><span>аккорд</span><b>—</b></span>
+            </div>
+            <div class="track-chips" id="trackChips"></div>
+            <div class="toolbar-group right">
+              <label class="mini-field">Источник
+                <select id="playbackMode">
+                  <option value="original" selected>Оригинал</option>
+                  <option value="midi">MIDI</option>
+                </select>
+              </label>
+              <label class="mini-field">Вид
+                <select id="layoutSelect">
+                  <option value="page">Страницы</option>
+                  <option value="horizontal" selected>Лента</option>
+                </select>
+              </label>
+              <label class="mini-field">Масштаб
+                <input type="range" id="zoomRange" min="70" max="140" value="100" step="5">
+              </label>
+              <div class="downloads">
+                <a class="icon-btn" id="downloadMidi" title="Скачать MIDI" href="#" download>
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </a>
+                <a class="icon-btn" id="downloadTex" title="Скачать alphaTex" href="#" download>αT</a>
+                <a class="icon-btn" id="downloadMusicXml" title="MusicXML: Guitar Pro / MuseScore" href="#" download>xml</a>
+                <a class="icon-btn" id="downloadChords" title="Скачать аккорды" href="#" download>txt</a>
+                <a class="icon-btn" id="downloadStems" title="Скачать стемы" href="#" download>
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h6v10H4zM14 4h6v16h-6z" stroke="currentColor" stroke-width="1.5"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="mixer-section-head"><span>MIDI-партии</span><em>M/S — что играет синтезатор</em></div>
+          <div class="track-mixer" id="trackMixer"></div>
+        <div class="stems-card inline-mixer" id="stemsCard" hidden>
+          <div class="card-head compact">
+            <div>
+              <div class="kicker">demucs</div>
+              <h3>Стемы Demucs</h3>
+            </div>
+            <span class="muted">подмешиваются к MIDI и миксу</span>
+          </div>
+          <div class="mixer-controls">
+            <button class="mix-play" id="mixPlay" type="button">▶</button>
+            <span class="mix-time" id="mixTime">0:00 / 0:00</span>
+            <label class="mix-midi"><input type="checkbox" id="mixMidi"> MIDI (все партии)</label>
+            <input type="range" id="mixMidiGain" min="0" max="150" value="70" title="Громкость MIDI">
+            <button class="mix-download" id="mixDownload" type="button">Скачать микс</button>
+          </div>
+          <div class="mix-presets">
+            <button type="button" data-preset="all">Всё</button>
+            <button type="button" data-preset="no_vocals">Минус вокала</button>
+            <button type="button" data-preset="no_bass">Минус баса</button>
+            <button type="button" data-preset="no_guitar">Минус гитары</button>
+          </div>
+          <div class="mix-stems" id="mixStems"></div>
+          <div class="mix-status" id="mixStatus"></div>
+        </div>
+
+
+
+          <div class="tab-shell">
+            <div class="tab-loading" id="tabLoading"><span></span>Собираем партитуру…</div>
+            <div id="alphaTab"></div>
+          </div>
+          <div class="tab-foot">
+            <span><b>Совет:</b> клик по аккорду — перемотка; Space — play/pause; ←/→ — 5 секунд; M/S — для синтезатора. MIDI / MusicXML — для DAW и Guitar Pro.</span>
+            <label class="gp-open">Открыть свой Guitar Pro файл
+              <input type="file" id="gpFileInput" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7" hidden>
+            </label>
+          </div>
+        </div>
+
+        <div class="card sources-card" id="sources">
+          <div class="card-head compact">
+            <div>
+              <div class="kicker">база знаний</div>
+              <h3>Где сверить табы и аккорды</h3>
+            </div>
+            <span class="muted" id="sourceQuery"></span>
+          </div>
+          <form class="source-search" id="sourceSearchForm">
+            <input id="sourceSearchInput" type="search" placeholder="Найти песню: название или исполнитель" autocomplete="off">
+            <button type="submit">Найти</button>
+          </form>
+          <div class="source-links" id="sourceLinks"></div>
+          <p class="legal" id="legalNote"></p>
+        </div>
+      </div>
+
+      <aside class="side-col">
+        <div class="card side-card">
+          <div class="kicker">разбор</div>
+          <h3>Что услышал LAD</h3>
+          <div class="engine-list" id="engineList"></div>
+          <div class="warnings" id="warnings"></div>
+          <div class="muscriptor-box" id="muscriptorBox" hidden>
+            <a class="lyrics-download" id="downloadMuscriptor" href="#" download>Скачать MuScriptor MIDI</a>
+          </div>
+        </div>
+
+        <div class="card side-card">
+          <div class="kicker">аккорды</div>
+          <h3>Гармония</h3>
+          <div class="chord-list" id="chordList"></div>
+        </div>
+
+        <div class="card side-card">
+          <div class="kicker">оригинал</div>
+          <h3>Послушать трек</h3>
+          <audio id="originalAudio" controls preload="none"></audio>
+          <a class="audio-download" id="downloadAudio" href="#" download>Скачать WAV →</a>
+        </div>
+
+        <div class="card side-card muted-card">
+          <div class="kicker">как это работает</div>
+          <h3>Три слоя анализа</h3>
+          <ol class="how-list" id="how">
+            <li><b>Гармония.</b> BTC (трансформер, 170 аккордов) слушает микс и выдаёт таймлайн; тональность и ступени считаются по длительностям аккордов.</li>
+            <li><b>Партии.</b> Demucs разделяет инструменты, Basic Pitch расшифровывает ноты, onset-анализ — барабаны.</li>
+            <li><b>Табы.</b> Ноты раскладываются по струнам с учётом играбельности, ритм-гитара собирается из аккордовых форм, всё рендерится alphaTab.</li>
+          </ol>
+        </div>
+
+        <div class="card side-card muted-card">
+          <div class="kicker">ограничения</div>
+          <h3>Честно о качестве</h3>
+          <p class="small">Табы из аудио — приближение, а не официальная транскрипция. Лучше всего работают чистые миксы и изолированные стемы. Соло и сложные риффы проверяйте на слух; для известных песен сверяйтесь с каталогами ниже.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="how-section" id="howSection">
+    <div class="section-heading">
+      <div class="kicker">под капотом</div>
+      <h2>Не «магия», а понятный пайплайн</h2>
+      <p>Можно запускать полностью офлайн на Apple Silicon. Нейросети опциональны: если модель недоступна, сервис честно переключается на DSP-резерв и предупреждает об этом.</p>
+    </div>
+    <div class="pipeline-grid">
+      <div class="pipe-card"><span>01</span><h4>Demucs</h4><p>4 или 6 стемов: барабаны, бас, вокал, гитара, пиано, остальное. MIT.</p></div>
+      <div class="pipe-card"><span>02</span><h4>BTC</h4><p>170 аккордов, Harte-нотация, CPU быстрее реального времени. MIT.</p></div>
+      <div class="pipe-card"><span>03</span><h4>Basic Pitch</h4><p>Полифоническая транскрипция в MIDI, ONNX Runtime. Apache 2.0.</p></div>
+      <div class="pipe-card"><span>04</span><h4>alphaTab</h4><p>Табы, ноты, барабаны, плеер и импорт Guitar Pro. MPL-2.0.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-brand">LAD<span>.</span></div>
+  <p>Локальный инструмент для гитаристов. Аудио не отправляется в облако. Табы и ноты — производные произведения: используйте их ответственно.</p>
+  <div class="footer-links">
+    <a href="/api/health" target="_blank">статус моделей</a>
+    <a href="https://github.com/CoderLine/alphaTab" target="_blank" rel="noopener">alphaTab</a>
+    <a href="https://github.com/spotify/basic-pitch" target="_blank" rel="noopener">Basic Pitch</a>
+  </div>
+</footer>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/static/vendor/alphaTab.min.js?v=1.9.0"></script>
+<script src="/static/app.js?v=0.9.0"></script>
+</body>
+</html>

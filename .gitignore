@@ -1,0 +1,17 @@
+.venv/
+.uv-cache/
+.tmp/
+.chrome*/
+web/node_modules/
+web/.npm-cache/
+models/
+data/jobs/
+data/*.wav
+data/*.mp3
+data/*.png
+__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+
+vendor/muscriptor/muscriptor_bench
