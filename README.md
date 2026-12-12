@@ -1,118 +1,116 @@
-# LAD — локальный разбор песен для гитаристов
+# LAD — local song analysis for guitarists
 
-**LAD** принимает аудиофайл и собирает из него то, что нужно гитаристу: тональность,
-аккорды по тактам, ступени, MIDI-транскрипцию и многодорожечную табулатуру в духе
-Guitar Pro — ритм-гитара, соло, бас и барабаны. Всё считается локально на Mac;
-аудио никуда не отправляется.
+[English](README.md) · [Русский](README.ru.md)
 
-![Главная LAD](docs/img/home.png)
+**LAD** takes an audio file and builds what a guitarist actually needs: the key,
+bar-by-bar chords, Roman numerals, MIDI transcription, and a multi-track tablature
+in the spirit of Guitar Pro — rhythm guitar, lead, bass, and drums. Everything runs
+locally on your Mac; audio never leaves the machine.
 
-## Что уже работает
+![LAD home](docs/img/home.png)
 
-- **Аккорды и гармония** — BTC (170 аккордов, Harte-нотация), определение тональности,
-  римские ступени (`i`, `VI`, `V7`), подсказка капо, аккорды по тактам.
-- **Разделение на инструменты** — Demucs `htdemucs` (4 стема) и `htdemucs_6s`
-  (гитара, пиано, бас, барабаны, вокал, остальное).
-- **Транскрипция** — Basic Pitch (ONNX) для гитары/баса/мелодии; pyin как DSP-резерв.
-- **Доли и такты** — BeatThis (ISMIR 2024, MIT): устойчивые доли и сильные доли;
-  librosa остаётся fallback.
-- **Барабаны** — ADTOF (опционально, research/non-commercial): бочка, снейр, том,
-  хэт, крэш; onset-эвристика — fallback.
-- **MuScriptor (NeuralNote v2 engine)** — опциональный multi-instrument режим
-  (`notes=muscriptor`, `drums=muscriptor`): гитара, бас, барабаны и вокал из микса.
-  Строится отдельная полифоническая дорожка **Guitar (transcription)** + соло/бас.
-  Модели **small/medium**, CC BY-NC 4.0 (research/non-commercial), не включены
-  в дефолтный пайплайн. Рядом с результатом можно скачать сырой `muscriptor.mid`.
-  Локально: `vendor/muscriptor/muscriptor_bench` + `models/muscriptor/*.gguf`.
+## What works
 
-  ![MuScriptor: пять партий](docs/img/muscriptor_tabs.png)
-- **Табы** — раскладка нот по струнам (Viterbi), аккордовые формы, штрих ритм-гитары,
-  барабанная партия, диаграммы аккордов.
-- **Просмотр и экспорт** — alphaTab: табы + ноты + плеер + импорт Guitar Pro;
-  скачивание MIDI, MusicXML (Guitar Pro / MuseScore), alphaTex, карты аккордов и стемов.
-- **MIDI-плеер по партиям** — режим «Оригинал / MIDI»: в MIDI-режиме каждая
-  дорожка (ритм, соло, бас, барабаны) играется синтезатором отдельно, M/S работают.
-- **Стемы сразу** — Demucs раскладывает трек на drums/bass/other/vocals (+guitar/piano
-  в 6s); каждый стем можно послушать и отключить в микшере.
-- **Единый микшер** — MIDI-партии и стемы Demucs в одной панели: M/S для синтезатора,
-  чекбоксы стемов, «MIDI (все партии)», пресеты минусовок и скачивание WAV.
-  Например, все MIDI + только вокал — одним набором галочек.
-- **Режим «Лента»** — горизонтальная партитура с плавной прокруткой; курсор
-  с подсветкой аккорда следует вправо. «Страницы» переключаются в тулбаре.
-- **Оригинал синхронизирован с табами** — плеер играет ваш микс, курсор alphaTab
-  следует по аккордам (включая смены внутри такта), лента аккордов подсвечивает
-  текущее событие и прокручивается вместе с ним; отдельный WAV можно скачать.
-- **Текст песни** — faster-whisper (small) на vocals-стеме: строки с таймкодами,
-  LRC/SRT, подсветка текущей строки и клик по строке для перемотки.
-  Модель выбирается в UI: base / small / medium / large-v3-turbo.
-- **Текст + аккорды** — автоматическая chord sheet в духе Ultimate Guitar:
-  аккорды над словами, экспорт TXT и ChordPro (.cho).
-- **Правка текста** — кнопка «Исправить»: сохранить исправленные строки и
-  пересобрать аккорды/экспорт без повторного анализа.
-- **Поиск известных песен** — поле «название или исполнитель» в карточке источников:
-  deep links на UG, Songsterr, Chordify, AmDm и др. без скрапинга.
-- **Известные песни** — ссылки на Ultimate Guitar, Songsterr, Chordify, Hooktheory,
-  AmDm, Muzland, Tunebat, Musicnotes. Сервис не копирует чужие табы, а ведёт в каталоги.
-- **Свой Guitar Pro файл** — кнопка «Открыть свой Guitar Pro файл» в панели табов.
+- **Chords and harmony** — BTC (170 chord classes, Harte notation), key detection,
+  Roman numerals (`i`, `VI`, `V7`), capo suggestions, chords per bar.
+- **Stem separation** — Demucs `htdemucs` (4 stems) and `htdemucs_6s`
+  (guitar, piano, bass, drums, vocals, other).
+- **Transcription** — Basic Pitch (ONNX) for guitar/bass/melody; pyin as a DSP fallback.
+- **Beats and bars** — BeatThis (ISMIR 2024, MIT): stable beats and downbeats;
+  librosa stays as fallback.
+- **Drums** — ADTOF (optional, research/non-commercial), with an onset heuristic fallback.
+- **MuScriptor (NeuralNote v2 engine)** — optional multi-instrument mode
+  (`notes=muscriptor`, `drums=muscriptor`): guitar, bass, drums, and voice from the mix.
+  LAD builds a separate polyphonic **Guitar (transcription)** track plus lead/bass.
+  Models **small/medium**, CC BY-NC 4.0 (research/non-commercial), not in the default
+  pipeline. Raw `muscriptor.mid` can be downloaded with the result.
+  Local files: `vendor/muscriptor/muscriptor_bench` + `models/muscriptor/*.gguf`.
 
-![Разбор трека](docs/img/result.png)
+  ![MuScriptor: five parts](docs/img/muscriptor_tabs.png)
 
-Ниже — та же партитура крупнее: четыре дорожки, диаграммы аккордов, табы и ноты.
+- **Tabs** — string/fret assignment via Viterbi, curated chord shapes, rhythm-guitar
+  strumming, drum track, chord diagrams.
+- **Viewer and export** — alphaTab: tabs + notation + player + Guitar Pro import;
+  download MIDI, MusicXML (Guitar Pro / MuseScore), alphaTex, chord charts, and stems.
+- **Per-part MIDI player** — “Original / MIDI” switch: in MIDI mode each track
+  (rhythm, lead, guitar, bass, drums) plays through the synth; M/S works.
+- **Stems right away** — Demucs splits the mix into drums/bass/other/vocals
+  (+guitar/piano in 6-stem mode); each stem can be auditioned and muted in the mixer.
+- **Unified mixer** — MIDI parts and Demucs stems in one panel: M/S for the synth,
+  stem checkboxes, “MIDI (all parts)”, minus-track presets, and WAV download.
+  For example: all MIDI + only the vocal stem.
+- **Ribbon mode** — horizontal score with smooth auto-scroll; the chord-highlighted
+  cursor follows to the right. “Pages” mode is still available in the toolbar.
+- **Original audio synced to tabs** — the player uses your mix; the alphaTab cursor
+  follows the chords (including mid-bar changes), the chord ribbon highlights the
+  current event and scrolls with it; a separate WAV can be downloaded.
+- **Lyrics** — faster-whisper (small) on the vocals stem: timed lines, LRC/SRT,
+  current-line highlight, click-to-seek. Model can be selected in the UI:
+  base / small / medium / large-v3-turbo.
+- **Lyrics + chords** — automatic chord sheet in the Ultimate Guitar spirit:
+  chords above words, TXT and ChordPro (.cho) export.
+- **Lyrics editing** — “Edit” button: save corrected lines and rebuild chords/exports
+  without re-running the analysis.
+- **Song lookup** — “title or artist” field with deep links to Ultimate Guitar,
+  Songsterr, Chordify, AmDm, and other catalogs; no scraping.
+- **Your own Guitar Pro file** — “Open a Guitar Pro file” in the tab panel.
 
-![Табы и партии](docs/img/tab.png)
+![Analysis result](docs/img/result.png)
 
-Во время воспроизведения курсор идёт по аккордам партитуры, а текущее событие
-подсвечивается в ленте:
+The same score, larger: four tracks, chord diagrams, tabs, and notation.
+
+![Tabs and parts](docs/img/tab.png)
+
+During playback the cursor follows the chords, and the current event is highlighted
+in the chord ribbon:
 
 ![Playhead](docs/img/playhead.png)
 
-Текст и аккорды собираются в один лист; строки кликабельны и подсвечиваются
-во время воспроизведения:
+Stem mixer: mute parts, make minus tracks, and blend in MIDI:
 
+![Stem mixer](docs/img/mixer.png)
 
-Микшер стемов: отключайте партии, делайте минусовки и подмешивайте MIDI:
+Quality presets — “Draft”, “Fast”, “Balanced”, “Maximum”; all models are tucked
+under “Advanced”:
 
-![Микшер стемов](docs/img/mixer.png)
+![Presets](docs/img/presets.png)
 
-Пресеты качества — «Черновик», «Быстро», «Баланс», «Максимум»; модели спрятаны
-в «Дополнительно»:
+## Quick start
 
-![Пресеты](docs/img/presets.png)
+The interface can be switched between **RU** and **EN** in the header.
 
-Единый микшер и лента:
-
-
-## Быстрый старт
-
-Нужны macOS (проверено на M1 Pro, 16 ГБ), Python 3.12 и [uv](https://docs.astral.sh/uv/).
+Requirements: macOS (tested on M1 Pro, 16 GB), Python 3.12, and
+[uv](https://docs.astral.sh/uv/).
 
 ```bash
 cd fretlab
-./install.sh          # создаст .venv и поставит зависимости
+./install.sh          # creates .venv and installs dependencies
 ./run.sh              # http://127.0.0.1:8000
 ```
 
-Если `uv` нет:
+Without `uv`:
 
 ```bash
 brew install uv
-# или python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# or: python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 ```
 
-Первый запуск скачивает веса (около 700 МБ): BTC-аккорды, Demucs, BeatThis,
-ONNX-модель Basic Pitch и Whisper small. Дальше всё работает офлайн.
-Для быстрого старта можно выбрать `base`, для максимума — `large-v3-turbo`:
+The first run downloads weights (about 700 MB): BTC chords, Demucs, BeatThis,
+the Basic Pitch ONNX model, and Whisper small. After that everything works offline.
+Use `base` for a faster start or `large-v3-turbo` for maximum quality:
 
 ```bash
 LAD_WHISPER_MODEL=base ./run.sh
-# или в интерфейсе: «Модель текста» → large-v3-turbo
-``` Кэши лежат в `models/`, аудио и результаты — в `data/jobs/`.
+# or in the UI: Text model → large-v3-turbo
+```
 
-### Опционально: ADTOF
+Caches live in `models/`; audio and results in `data/jobs/`.
 
-ADTOF даёт заметно более музыкальные барабаны, но его веса распространяются
-под **CC BY-NC-SA 4.0** (research/non-commercial), поэтому они не входят
-в базовую установку. Если нужен ADTOF:
+### Optional: ADTOF
+
+ADTOF produces noticeably more musical drums, but its weights are
+**CC BY-NC-SA 4.0** (research/non-commercial), so they are not part of the base
+install. To enable it:
 
 ```bash
 source .venv/bin/activate
@@ -120,146 +118,156 @@ uv pip install -r requirements-adtof.txt
 ./run.sh
 ```
 
-После этого `drums=auto` включает ADTOF, а в результате появляется
-предупреждение о лицензии. Для коммерческого продукта нужен другой движок
-или отдельная договорённость.
+Then `drums=auto` picks ADTOF, and the result includes a license warning.
+For a commercial product you need a different engine or a separate agreement.
 
-### Демо
+### Optional: MuScriptor
 
-На главной нажмите **«Посмотреть на демо»** — это синтезированный трек
-`web/demo/brighter_days.wav` (40 секунд, Am–F–C–G), на котором видно все четыре партии.
+The MuScriptor engine is optional and uses **CC BY-NC 4.0** weights. It is not
+required for the default pipeline. Local files are expected at:
 
-## Как это устроено
+```
+vendor/muscriptor/muscriptor_bench
+models/muscriptor/muscriptor-small-f16.gguf
+models/muscriptor/muscriptor-medium-f16.gguf
+```
+
+Then select `notes=muscriptor` / `drums=muscriptor` in Advanced or use the
+**Maximum** preset.
+
+### Demo
+
+On the home screen click **“View demo”** — a synthesized track
+`web/demo/brighter_days.wav` (40 seconds, Am–F–C–G) that shows all four parts.
+
+## How it works
 
 ```
 audio ──► decode (ffmpeg/librosa)
-      ├─► beats + key + BTC chords ──────────────► гармония по тактам
-      ├─► Demucs stems ──► Basic Pitch / pyin ───► ноты гитары, баса, мелодии
-      │                 └► onset-анализ ─────────► барабаны
+      ├─► beats + key + BTC chords ──────────────► bar-by-bar harmony
+      ├─► Demucs stems ──► Basic Pitch / pyin ───► guitar, bass, melody notes
+      │                 └► onset analysis ───────► drums
       └─► fret assignment + chord voicings ──────► alphaTex + MIDI + JSON
 ```
 
-Ключевые решения:
+Key decisions:
 
-- **BTC** (`puar-playground/btc-chord`, revision `d436f2f`, MIT) — 170 классов,
-  CPU быстрее реального времени; на 12-секундном тесте 0,67 с.
-- **Basic Pitch** (Spotify, Apache-2.0, ONNX 0.2 МБ) — полифоническая транскрипция;
-  на 6-секундном тесте 0,59 с.
-- **Demucs 4.1** (MIT) — `htdemucs`/`htdemucs_6s`; 15 секунд аудио разделяются за ~6,5 с
-  на CPU M1 Pro.
-- **alphaTab 1.9** (MPL-2.0) — рендер табов/нот, барабаны, плеер, импорт GP3–GP7.
-- **Fret assignment** — Viterbi по струнам/ладам с штрафами за растяжку и скачки руки;
-  аккордовые аппликатуры — курируемые открытые/баррэ-формы + автопоиск.
-- **Ритм-гитара** — аккордовые формы выбираются с учётом предыдущей позиции;
-  рисунок боя подстраивается под onset-огибающую гитарного стема.
-- **Бас** — гибрид: реальные низкие ноты + аккордовый каркас по корням/квинтам/октавам
-  там, где транскрипция растеряла ноты.
-- **Cyrillic-safe экспорт** — MIDI-метаданные транслитерируются (MIDI исторически
-  latin-1), MusicXML/alphaTex пишутся в UTF-8.
+- **BTC** (`puar-playground/btc-chord`, revision `d436f2f`, MIT) — 170 classes,
+  faster than real time on CPU; 0.67 s on a 12-second clip.
+- **Basic Pitch** (Spotify, Apache-2.0, 0.2 MB ONNX) — polyphonic transcription;
+  0.59 s on a 6-second clip.
+- **Demucs 4.1** (MIT) — `htdemucs` / `htdemucs_6s`; 15 seconds of audio in ~6.5 s
+  on an M1 Pro CPU.
+- **alphaTab 1.9** (MPL-2.0) — tab/notation rendering, drums, player, GP3–GP7 import.
+- **Fret assignment** — Viterbi over strings/frets with stretch and hand-movement
+  penalties; chord shapes are curated open/barre forms plus a search fallback.
+- **Rhythm guitar** — shapes are chosen relative to the previous position; the
+  strumming pattern follows the guitar-stem onset envelope.
+- **Bass** — hybrid: real low notes plus a chord-tone skeleton (roots/fifths/octaves)
+  where transcription lost notes.
+- **Cyrillic-safe export** — MIDI metadata is transliterated (MIDI is historically
+  latin-1); MusicXML/alphaTex are UTF-8.
 
-### Замеры на этом Mac
+### Benchmarks on this Mac
 
-| Шаг | Аудио | Время |
+| Step | Audio | Time |
 |---|---|---|
-| BTC, 170 аккордов | 12 с | 0,67 с |
-| BeatThis final0 | 40 с | 0,67 с |
-| ADTOF (опционально) | 40 с | 1,22 с |
-| Whisper base (текст) | 59 с | 11,3 с |
-| Whisper small (кэш) | 59 с | 12,5 с |
-| Basic Pitch | 6 с | 0,59 с |
-| Demucs `htdemucs` | 15 с | 6,5 с (с загрузкой модели) |
-| Полный разбор демо, 4 стема | 40 с | ~19 с |
-| Полный разбор демо, 6 стемов | 40 с | ~42 с |
-| Полный разбор CC0-джаза, 4 стема | 60 с | ~25 с |
+| BTC, 170 chords | 12 s | 0.67 s |
+| BeatThis final0 | 40 s | 0.67 s |
+| ADTOF (optional) | 40 s | 1.22 s |
+| Whisper base (lyrics) | 59 s | 11.3 s |
+| Whisper small (cached) | 59 s | 12.5 s |
+| Basic Pitch | 6 s | 0.59 s |
+| Demucs `htdemucs` | 15 s | 6.5 s (with model load) |
+| Full demo analysis, 4 stems | 40 s | ~19 s |
+| Full demo analysis, 6 stems | 40 s | ~42 s |
+| Full CC0 jazz analysis, 4 stems | 60 s | ~25 s |
+| MuScriptor small, CPU | 59 s | 49 s |
+| MuScriptor medium, CPU | 59 s | 105 s |
 
 ## API
 
-| Метод | Назначение |
+| Method | Purpose |
 |---|---|
-| `POST /api/analyze` | multipart: `file`, `stems`, `beats`, `chords`, `notes`, `drums`, `lyrics`, `lyrics_language`, `lyrics_model`, `tuning`, `difficulty`, `capo`, `max_seconds`, `title`, `artist` |
-| `POST /api/demo` | разобрать встроенное демо |
-| `GET /api/jobs/{id}` | статус, прогресс, стадия |
-| `GET /api/jobs/{id}/result` | полный JSON + ссылки на файлы |
-| `PUT /api/jobs/{id}/lyrics` | сохранить исправленный текст и пересобрать sheet/LRC/SRT |
-| `GET /api/jobs/{id}/file/{alphatex|midi|musicxml|chords|audio|stems|lrc|srt|sheet|chordpro}` | скачивание |
-| `GET /api/jobs/{id}/stem/{drums|bass|other|vocals|guitar|piano}` | отдельный стем |
-| `GET /api/health` | какие движки реально доступны |
-| `GET /api/sources?q=...` | ссылки на каталоги табов/аккордов |
+| `POST /api/analyze` | multipart: `file`, `stems`, `beats`, `chords`, `notes`, `drums`, `lyrics`, `lyrics_language`, `lyrics_model`, `muscriptor_model`, `tuning`, `difficulty`, `capo`, `max_seconds`, `title`, `artist` |
+| `POST /api/demo` | analyze the built-in demo |
+| `GET /api/jobs/{id}` | status, progress, stage |
+| `GET /api/jobs/{id}/result` | full JSON + file links |
+| `PUT /api/jobs/{id}/lyrics` | save corrected lyrics and rebuild sheet/LRC/SRT |
+| `GET /api/jobs/{id}/file/{alphatex\|midi\|musicxml\|chords\|audio\|stems\|lrc\|srt\|sheet\|chordpro\|muscriptor_mid\|muscriptor_json}` | download |
+| `GET /api/jobs/{id}/stem/{drums\|bass\|other\|vocals\|guitar\|piano}` | one stem |
+| `GET /api/health` | which engines are actually available |
+| `GET /api/sources?q=...` | links to tab/chord catalogs |
 
-Пример:
+Example:
 
 ```bash
 curl -F "file=@song.mp3" -F "stems=htdemucs_6s" -F "max_seconds=90" \
   http://127.0.0.1:8000/api/analyze
 ```
 
-## Структура
+## Layout
 
 ```
 app/
-  main.py               FastAPI, API, статика
-  jobs.py               фоновые задачи и job.json
-  theory.py             Harte-аккорды, тональность, ступени, капо
+  main.py               FastAPI, API, static files
+  jobs.py               background jobs and job.json
+  theory.py             Harte chords, key, degrees, capo
   analysis/
-    pipeline.py         оркестрация
-    beats.py            BeatThis/librosa, темп, доли, такты
-    beatthis.py         нейросетевые доли (MIT)
-    chords.py           BTC + DSP-резерв
-    stems.py            Demucs + HPSS-резерв
-    adtof_drums.py      ADTOF (опционально) + onset-резерв
+    pipeline.py         orchestration
+    beats.py            BeatThis/librosa, tempo, beats, bars
+    beatthis.py         neural beats (MIT)
+    chords.py           BTC + DSP fallback
+    stems.py            Demucs + HPSS fallback
+    adtof_drums.py      ADTOF (optional) + onset fallback
     transcribe.py       Basic Pitch + pyin
-    drums.py            onset-эвристика
-    structure.py        повторяющиеся фразы A/B/C
+    drums.py            onset heuristic
+    structure.py        repeated A/B/C phrases
   tab/
-    fretboard.py        строи, аппликатуры, Viterbi
+    fretboard.py        tunings, shapes, Viterbi
     render.py           alphaTex, MIDI, chord chart
 web/
-  index.html, static/   интерфейс, alphaTab, шрифты
-  demo/                 демо-трек
+  index.html, static/   UI, alphaTab, fonts
+  demo/                 demo track
 docs/
-  RESEARCH.md           обзор инструментов, моделей, данных и лицензий
-tests/                  19 быстрых тестов
+  RESEARCH.md           tools, models, datasets, licenses
+tests/                  19 fast tests
 ```
 
-## Ограничения
+## Limitations
 
-- Табы из аудио — **приближение**, а не официальная транскрипция. Сложные соло,
-  бэнды, теппинг и акустические нюансы теряются.
-- Разделение Demucs не идеально: гитара может «протекать» в other/вокал.
-- Барабаны — ADTOF, если установлен, иначе onset-эвристика; паттерн может быть беднее оригинала.
-- Темп считается постоянным, размер — 4/4 (3/4 поддержан частично).
-- Бесплатные модели и датасеты имеют разные лицензии; перед коммерческим
-  использованием проверьте `docs/RESEARCH.md`.
-- **Текст** распознаётся по вокалу и может ошибаться: музыка, бэк-вокал и эффекты
-  ухудшают ASR; `base` быстрый, `small` точнее.
-- **Микшер** работает в браузере: стемы Demucs и MIDI-синтез не проходят через сервер,
-  поэтому скачивание минусовки требует открытой вкладки.
-- **MuScriptor** — сильнее Basic Pitch (multi-instrument, 2026), но модель под
-  CC BY-NC 4.0 (research/non-commercial). В LAD вынесен в отдельный опциональный
-  режим; по умолчанию используется Apache-2.0 Basic Pitch.
-- **GP5-экспорта нет**: отдаём MIDI, MusicXML (импортируется Guitar Pro 6+/MuseScore),
-  alphaTex; импорт готовых GP-файлов — есть.
-- ADTOF — отдельная опциональная зависимость с некоммерческой лицензией.
-- Сервис не скачивает табы с Ultimate Guitar/Songsterr и не обходит их защиту.
+- Tabs from audio are an **approximation**, not official transcriptions. Complex
+  solos, bends, tapping, and acoustic nuance are lost.
+- Demucs separation is imperfect: guitar can bleed into other/vocals.
+- Drums come from ADTOF if installed, otherwise an onset heuristic; patterns may
+  be sparser than the original.
+- Tempo is treated as constant; the time signature is 4/4 (3/4 is partly supported).
+- Free models and datasets have different licenses; check `docs/RESEARCH.md` before
+  commercial use.
+- **Lyrics** are recognized from vocals and can be wrong: music, backing vocals, and
+  effects hurt ASR; `base` is fast, `small` is more accurate.
+- **The mixer** runs in the browser: Demucs stems and MIDI synthesis do not go through
+  the server, so downloading a minus track requires the tab to stay open.
+- **MuScriptor** is stronger than Basic Pitch (multi-instrument, 2026), but its weights
+  are CC BY-NC 4.0 (research/non-commercial). LAD keeps it as an optional mode; the
+  default pipeline uses Apache-2.0 Basic Pitch.
+- **No GP5 export**: LAD provides MIDI, MusicXML (imported by Guitar Pro 6+/MuseScore),
+  and alphaTex; importing existing GP files works.
+- ADTOF is an optional dependency with a non-commercial license.
+- LAD does not download tabs from Ultimate Guitar/Songsterr or bypass their protection.
 
-## Тесты
+## Tests
 
 ```bash
 source .venv/bin/activate
 pytest
 ```
 
-## Документация
+## Documentation
 
-- [RESEARCH.md](docs/RESEARCH.md) — все инструменты, нейромодели, датасеты, сайты,
-  лицензии и что именно проверено на этом Mac.
-- [NEXT_STEPS.md](docs/NEXT_STEPS.md) — приоритеты, критерии готовности и риски
-  следующей стадии.
-- [CHANGELOG.md](CHANGELOG.md) — что изменилось в 0.2.0.
+- [RESEARCH.md](docs/RESEARCH.md) — tools, neural models, datasets, sites, licenses,
+  and what was actually tested on this Mac.
+- [NEXT_STEPS.md](docs/NEXT_STEPS.md) — priorities, acceptance criteria, risks.
+- [CHANGELOG.md](CHANGELOG.md) — what changed in 0.10.0.
 - [alphaTab](https://www.alphatab.net/) · [Basic Pitch](https://github.com/spotify/basic-pitch) ·
   [Demucs](https://github.com/adefossez/demucs) · [BTC](https://github.com/jayg996/BTC-ISMIR19)
-
-## Лицензия кода
-
-Код LAD — MIT (см. `LICENSE`). Сторонние модели, шрифты и soundfont сохраняют свои
-лицензии; alphaTab — MPL-2.0, Bravura — OFL, soundfont — Apache-2.0.

@@ -36,7 +36,7 @@ logging.basicConfig(
 )
 log = logging.getLogger("lad")
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 jobs = JobManager()
 
 

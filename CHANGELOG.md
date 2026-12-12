@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — 2026-12-13
+
+- **English is the main README**; Russian moved to `README.ru.md`.
+- **RU/EN interface switch** in the header; choice persists in localStorage.
+- Static UI, presets, result labels, track/engine labels and mixer stems are translated.
+- 19 tests.
+
 ## 0.9.0 — 2026-12-09
 
 - **Единый микшер**: MIDI-партии и стемы Demucs в одной панели.

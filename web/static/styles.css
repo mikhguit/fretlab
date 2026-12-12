@@ -382,3 +382,7 @@ body.focus-mode .result-head{padding-top:10px}
 .inline-mixer .mix-stems{grid-template-columns:1fr 1fr 1fr}
 .inline-mixer .mix-status{margin-top:5px}
 @media(max-width:900px){.inline-mixer .mix-stems{grid-template-columns:1fr 1fr}}
+
+.lang-switch select{border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--muted);border-radius:999px;padding:5px 8px;font:600 9px/1 var(--sans);letter-spacing:.08em;cursor:pointer;outline:none}
+.lang-switch select:hover,.lang-switch select:focus{color:var(--amber);border-color:rgba(255,180,84,.45)}
+.lang-switch option{background:#111820;color:var(--text)}

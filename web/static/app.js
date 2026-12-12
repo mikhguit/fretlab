@@ -4,6 +4,98 @@
 
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const I18N = window.LAD_I18N_EN || {};
+  const i18nText = new WeakMap();
+  const i18nAttr = new WeakMap();
+  let uiLang = "ru";
+
+  const normText = (s) => (s || "").replace(/\s+/g, " ").trim();
+
+  function translateTextNode(node) {
+    const raw = node.nodeValue || "";
+    const key = normText(raw);
+    if (!key) return;
+    if (uiLang === "en") {
+      const translated = I18N[key];
+      if (translated && translated !== key) {
+        i18nText.set(node, raw);
+        const lead = raw.match(/^\s*/)[0];
+        const trail = raw.match(/\s*$/)[0];
+        node.nodeValue = lead + translated + trail;
+      }
+    } else if (i18nText.has(node)) {
+      node.nodeValue = i18nText.get(node);
+    }
+  }
+
+  function translateAttributes(el) {
+    if (!(el instanceof Element)) return;
+    if (!i18nAttr.has(el)) i18nAttr.set(el, {});
+    const saved = i18nAttr.get(el);
+    ["placeholder", "title", "aria-label"].forEach((attr) => {
+      if (!el.hasAttribute(attr)) return;
+      const raw = el.getAttribute(attr);
+      if (uiLang === "en") {
+        const translated = I18N[normText(raw)];
+        if (translated) {
+          if (!(attr in saved)) saved[attr] = raw;
+          el.setAttribute(attr, translated);
+        }
+      } else if (attr in saved) {
+        el.setAttribute(attr, saved[attr]);
+      }
+    });
+  }
+
+  function translateTree(root) {
+    if (!root) return;
+    translateAttributes(root);
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateTextNode(root);
+      return;
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let node = walker.nextNode();
+    while (node) {
+      if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+      else translateAttributes(node);
+      node = walker.nextNode();
+    }
+  }
+
+  function applyLanguage(lang) {
+    uiLang = lang === "en" ? "en" : "ru";
+    document.documentElement.lang = uiLang;
+    try { localStorage.setItem("lad_lang", uiLang); } catch (_) {}
+    const select = document.getElementById("langSelect");
+    if (select) select.value = uiLang;
+    const titleRu = "LAD — разбор песен для гитаристов";
+    const titleEn = "LAD — song analysis for guitarists";
+    document.title = uiLang === "en" ? titleEn : titleRu;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) {
+      const ruMeta = "Локальный анализ песен: аккорды и гармония, MIDI-транскрипция, табулатуры для гитары, баса и барабанов.";
+      const enMeta = "Local song analysis: chords and harmony, MIDI transcription, tabs for guitar, bass, and drums.";
+      meta.setAttribute("content", uiLang === "en" ? enMeta : ruMeta);
+    }
+    translateTree(document.body);
+  }
+
+  function initI18n() {
+    let saved = "ru";
+    try { saved = localStorage.getItem("lad_lang") || "ru"; } catch (_) {}
+    const select = document.getElementById("langSelect");
+    if (select) select.value = saved;
+    applyLanguage(saved);
+    const observer = new MutationObserver((mutations) => {
+      if (uiLang !== "en") return;
+      mutations.forEach((m) => {
+        if (m.type === "characterData") translateTextNode(m.target);
+        m.addedNodes.forEach((n) => translateTree(n));
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
 
   const PRESETS = {
     draft: {
@@ -490,6 +582,8 @@
   $("#cancelLyrics").addEventListener("click", () => setLyricsEditMode(false));
   $("#saveLyrics").addEventListener("click", saveLyricsEdits);
 
+  $("#langSelect").addEventListener("change", (e) => applyLanguage(e.target.value));
+  initI18n();
   bindPresets();
 
   $("#sourceSearchForm").addEventListener("submit", (e) => {
