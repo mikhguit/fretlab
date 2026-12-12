@@ -73,6 +73,7 @@
     const titleEn = "LAD — song analysis for guitarists";
     document.title = uiLang === "en" ? titleEn : titleRu;
     const meta = document.querySelector('meta[name="description"]');
+    if (typeof updateBackingSearch === "function") updateBackingSearch();
     if (meta) {
       const ruMeta = "Локальный анализ песен: аккорды и гармония, MIDI-транскрипция, табулатуры для гитары, баса и барабанов.";
       const enMeta = "Local song analysis: chords and harmony, MIDI transcription, tabs for guitar, bass, and drums.";
@@ -80,6 +81,8 @@
     }
     translateTree(document.body);
   }
+
+  function tr(ru, en) { return uiLang === "en" ? en : ru; }
 
   function initI18n() {
     let saved = "ru";
@@ -181,6 +184,10 @@
       ctx: null, buffers: {}, midi: null, gains: {}, midiGain: null,
       sources: [], playing: false, startCtx: 0, offset: 0, timer: 0, loading: false,
       rate: 44100,
+    },
+    backing: {
+      ctx: null, buffer: null, source: null, playing: false,
+      startCtx: 0, offset: 0, timer: 0, dirty: true, loading: false,
     },
   };
 
@@ -361,6 +368,8 @@
     if (state.api) { try { state.api.destroy(); } catch (_) {} state.api = null; }
     state.result = null; state.tracks = []; state.scoreLoaded = false;
     stopMixer(true);
+    stopBacking(true);
+    $("#backingCard").hidden = true;
     state.playbackMode = "original"; state.currentTex = null; state.pendingSolo = null;
     const pm = $("#playbackMode"); if (pm) pm.value = "original";
     $("#alphaTab").innerHTML = "";
@@ -480,6 +489,7 @@
     renderHarmonyList(r);
     renderLyrics(r);
     renderStems(r);
+    renderBacking(r);
     renderEngines(r);
     renderSources(r);
     $("#downloadMidi").href = r.files.midi;
@@ -917,6 +927,216 @@
     guitar: "Гитара", piano: "Пиано",
   };
 
+  function stopBacking(reset = false) {
+    if (state.backing.source) {
+      try { state.backing.source.stop(); } catch (_) {}
+      state.backing.source = null;
+    }
+    window.clearInterval(state.backing.timer);
+    state.backing.timer = 0;
+    if (!reset && state.backing.ctx && state.backing.playing) {
+      state.backing.offset += state.backing.ctx.currentTime - state.backing.startCtx;
+    }
+    state.backing.playing = false;
+    const btn = $("#backingPlay");
+    if (btn) { btn.textContent = "▶"; btn.classList.remove("on"); }
+    if (reset) {
+      state.backing.offset = 0;
+      const t = $("#backingTime");
+      if (t) t.textContent = "0:00 / 0:00";
+    }
+  }
+
+  function backingChanged() {
+    stopBacking(true);
+    state.backing.buffer = null;
+    state.backing.dirty = true;
+    const status = $("#backingStatus");
+    if (status) status.textContent = "Настройки изменились — нажмите ▶, чтобы собрать заново.";
+  }
+
+  function updateBackingSearch() {
+    const link = $("#backingSearch");
+    if (!link || !state.result) return;
+    const styleId = $("#backingStyle")?.value || "rock";
+    const style = { blues: "blues", rock: "rock", metal: "metal", pop: "pop",
+      funk: "funk", jazz: "jazz", ballad: "ballad", reggae: "reggae" }[styleId] || styleId;
+    const key = state.result.key?.tonic || "";
+    const q = `${style} backing track in ${key} guitar`.replace(/\s+/g, " ").trim();
+    link.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+  }
+
+  function renderBacking(r) {
+    const card = $("#backingCard");
+    if (!card) return;
+    if (!r) { card.hidden = true; return; }
+    card.hidden = false;
+    $("#backingTempo").value = String(Math.round(r.tempo || 100));
+    stopBacking(true);
+    state.backing.buffer = null;
+    state.backing.dirty = true;
+    $("#backingStatus").textContent = "Минусовка собирается из аккордов трека и стиля.";
+    updateBackingSearch();
+  }
+
+  function backingAudioBuffer(samples, ctx) {
+    const frames = Math.floor(samples.length / 2);
+    const buf = ctx.createBuffer(2, frames, ctx.sampleRate || 44100);
+    const left = buf.getChannelData(0), right = buf.getChannelData(1);
+    let p = 0;
+    for (let i = 0; i + 1 < samples.length; i += 2) {
+      left[p] = samples[i];
+      right[p] = samples[i + 1];
+      p++;
+    }
+    return buf;
+  }
+
+  async function synthAlphaTex(tex) {
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;width:900px;height:80px;opacity:0;pointer-events:none";
+    document.body.appendChild(host);
+    const api = new alphaTab.AlphaTabApi(host, {
+      core: { fontDirectory: "/static/vendor/font/" },
+      player: {
+        enablePlayer: true,
+        soundFont: "/static/vendor/soundfont/sonivox.sf2",
+        playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+        enableCursor: false,
+      },
+      display: { scale: 0.5, layoutMode: "page" },
+      tex: true,
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) { settled = true; reject(new Error("alphaTab не загрузил минусовку")); }
+        }, 20000);
+        const done = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(); } };
+        const fail = (e) => {
+          if (!settled) { settled = true; clearTimeout(timer); reject(new Error(e?.message || "alphaTab error")); }
+        };
+        api.scoreLoaded.on(done);
+        if (api.error && api.error.on) api.error.on(fail);
+        api.tex(tex);
+      });
+      let ctx = state.backing.ctx;
+      if (!ctx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        try { ctx = new Ctx({ sampleRate: 44100 }); }
+        catch (_) { ctx = new Ctx(); }
+        state.backing.ctx = ctx;
+      }
+      const rate = ctx.sampleRate || 44100;
+      const options = new alphaTab.synth.AudioExportOptions();
+      options.sampleRate = rate;
+      options.masterVolume = 0.9;
+      const exporter = await api.exportAudio(options);
+      const chunks = [];
+      let total = 0;
+      try {
+        while (true) {
+          const chunk = await exporter.render(2000);
+          if (!chunk) break;
+          chunks.push(chunk.samples);
+          total += chunk.samples.length;
+        }
+      } finally {
+        exporter.destroy();
+      }
+      const samples = new Float32Array(total);
+      let at = 0;
+      for (const c of chunks) { samples.set(c, at); at += c.length; }
+      return backingAudioBuffer(samples, ctx);
+    } finally {
+      try { api.destroy(); } catch (_) {}
+      host.remove();
+    }
+  }
+
+  async function generateBacking() {
+    if (!state.jobId) throw new Error("Откройте результат анализа");
+    if (state.backing.loading) return;
+    state.backing.loading = true;
+    $("#backingStatus").textContent = "Собираем и синтезируем минусовку…";
+    $("#backingPlay").disabled = true;
+    $("#backingDownload").disabled = true;
+    try {
+      const body = {
+        style: $("#backingStyle").value,
+        bars: Number($("#backingBars").value),
+        tempo: Number($("#backingTempo").value) || null,
+        use_song_chords: $("#backingUseSong").checked,
+      };
+      const res = await fetch(`/api/jobs/${state.jobId}/backing`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Не удалось собрать минусовку");
+      state.backing.buffer = await synthAlphaTex(data.alphatex);
+      state.backing.dirty = false;
+      state.backing.offset = 0;
+      $("#backingTime").textContent = `0:00 / ${fmt.time(state.backing.buffer.duration)}`;
+      $("#backingStatus").textContent = `${data.title} · ${data.bars} ${tr("тактов", "bars")} · ${Math.round(data.tempo)} BPM`;
+    } finally {
+      state.backing.loading = false;
+      $("#backingPlay").disabled = false;
+      $("#backingDownload").disabled = false;
+    }
+  }
+
+  async function toggleBacking() {
+    if (state.backing.playing) { stopBacking(); return; }
+    try {
+      if (!state.backing.buffer || state.backing.dirty) await generateBacking();
+      const ctx = state.backing.ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+      const source = ctx.createBufferSource();
+      source.buffer = state.backing.buffer;
+      source.connect(ctx.destination);
+      const startAt = ctx.currentTime + 0.04;
+      source.start(startAt, state.backing.offset || 0);
+      state.backing.source = source;
+      state.backing.startCtx = startAt;
+      state.backing.playing = true;
+      source.onended = () => { if (state.backing.playing) stopBacking(true); };
+      $("#backingPlay").textContent = "❚❚";
+      $("#backingPlay").classList.add("on");
+      if (state.api) { try { state.api.pause(); } catch (_) {} }
+      const media = $("#originalAudio"); if (media) media.pause();
+      pauseMixer();
+      state.backing.timer = window.setInterval(() => {
+        const t = (state.backing.offset || 0) + (ctx.currentTime - state.backing.startCtx);
+        $("#backingTime").textContent = `${fmt.time(t)} / ${fmt.time(state.backing.buffer.duration)}`;
+        if (t >= state.backing.buffer.duration) stopBacking(true);
+      }, 100);
+    } catch (err) {
+      $("#backingStatus").textContent = err.message || String(err);
+      toast(tr("Минусовка не собралась: ", "Backing track failed: ") + (err.message || err), true);
+    }
+  }
+
+  async function downloadBacking() {
+    try {
+      if (!state.backing.buffer || state.backing.dirty) await generateBacking();
+      const buf = state.backing.buffer;
+      const left = buf.getChannelData(0);
+      const right = buf.numberOfChannels > 1 ? buf.getChannelData(1) : left;
+      const style = $("#backingStyle").value;
+      const key = (state.result?.key?.tonic || "backing").replace(/[^A-Za-z0-9#b-]/g, "");
+      const url = URL.createObjectURL(encodeWav(left, right, buf.sampleRate));
+      const a = document.createElement("a");
+      a.href = url; a.download = `lad_backing_${style}_${key}.wav`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      $("#backingStatus").textContent = tr("Минусовка готова: ", "Backing track ready: ") + a.download;
+    } catch (err) {
+      $("#backingStatus").textContent = err.message || String(err);
+      toast(tr("Не удалось скачать минусовку: ", "Could not download the backing track: ") + (err.message || err), true);
+    }
+  }
+
   function renderStems(r) {
     const card = $("#stemsCard");
     const box = $("#mixStems");
@@ -942,7 +1162,9 @@
     });
     $("#mixMidi").checked = false;
     $("#mixMidiGain").value = "70";
-    $("#mixStatus").textContent = `Demucs: ${names.length} стем(ов). Включите нужные и нажмите ▶.`;
+    $("#mixStatus").textContent = uiLang === "en"
+      ? `Demucs: ${names.length} stem(s). Choose parts and press ▶.`
+      : `Demucs: ${names.length} стем(ов). Включите нужные и нажмите ▶.`;
     updateMixerTime(0, 0);
   }
 
@@ -1343,11 +1565,18 @@
 
   $("#playBtn").addEventListener("click", () => {
     if (!state.api) return;
+    stopBacking();
     pauseMixer();
     try { state.api.playPause(); } catch (e) { toast("Плеер ещё загружается", true); }
   });
 
   $("#mixPlay").addEventListener("click", toggleMixPlay);
+  $("#backingPlay").addEventListener("click", toggleBacking);
+  $("#backingDownload").addEventListener("click", downloadBacking);
+  $("#backingStyle").addEventListener("change", () => { backingChanged(); updateBackingSearch(); });
+  $("#backingTempo").addEventListener("input", backingChanged);
+  $("#backingBars").addEventListener("change", backingChanged);
+  $("#backingUseSong").addEventListener("change", backingChanged);
   $("#mixDownload").addEventListener("click", downloadMix);
   $("#mixMidiGain").addEventListener("input", applyMixerGains);
   $("#mixMidi").addEventListener("change", async (e) => {

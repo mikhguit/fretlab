@@ -386,3 +386,19 @@ body.focus-mode .result-head{padding-top:10px}
 .lang-switch select{border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--muted);border-radius:999px;padding:5px 8px;font:600 9px/1 var(--sans);letter-spacing:.08em;cursor:pointer;outline:none}
 .lang-switch select:hover,.lang-switch select:focus{color:var(--amber);border-color:rgba(255,180,84,.45)}
 .lang-switch option{background:#111820;color:var(--text)}
+
+.backing-card{padding:14px 18px}
+.backing-card .card-head{margin-bottom:9px}
+.backing-links a{font-size:9px;color:var(--muted2);text-decoration:none;border-bottom:1px dotted var(--line2)}
+.backing-links a:hover{color:var(--amber)}
+.backing-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.backing-controls .mini-field{gap:3px}
+.backing-controls .mini-field select,.backing-controls .mini-field input{background:#0b1118;border:1px solid var(--line2);color:var(--text);border-radius:6px;padding:5px 7px;font:10px var(--sans)}
+.backing-controls #backingTempo{width:58px}
+.backing-use{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--muted2);padding-bottom:5px}
+.backing-use input{accent-color:var(--amber)}
+.backing-play{width:34px;height:34px;border-radius:50%;border:1px solid var(--amber);background:var(--amber);color:#211304;font-size:13px;font-weight:700}
+.backing-time{font-size:10px;color:var(--muted2);font-variant-numeric:tabular-nums;min-width:74px;padding-bottom:8px}
+.backing-download{margin-left:auto;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--text);border-radius:7px;padding:7px 10px;font-size:9px;font-weight:700}
+.backing-download:hover{border-color:var(--amber);color:var(--amber)}
+.backing-status{font-size:9px;color:var(--muted2);margin-top:8px;min-height:13px}

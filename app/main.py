@@ -28,7 +28,8 @@ from .config import (
 )
 from .jobs import JobManager
 from .tab.lyrics_edit import update_lyrics
-from .schemas import AnalyzeOptions, HealthInfo, JobStatus, LyricsUpdate
+from .backing import STYLES, build_backing
+from .schemas import AnalysisResult, AnalyzeOptions, BackingRequest, HealthInfo, JobStatus, LyricsUpdate
 
 logging.basicConfig(
     level=os.environ.get("LAD_LOG_LEVEL", "INFO"),
@@ -36,7 +37,7 @@ logging.basicConfig(
 )
 log = logging.getLogger("lad")
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 jobs = JobManager()
 
 
@@ -236,6 +237,28 @@ def job_lyrics_update(job_id: str, payload: LyricsUpdate) -> dict:
         for p in sorted(stems_dir.glob("*.wav"))
     } if stems_dir.exists() else {}
     return data
+
+@app.get("/api/backing/styles")
+def backing_styles() -> dict:
+    return {"styles": [{"id": k, "label": v[0], "label_ru": v[1]} for k, v in STYLES.items()]}
+
+
+@app.post("/api/jobs/{job_id}/backing")
+def job_backing(job_id: str, payload: BackingRequest) -> dict:
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Задача не найдена")
+    if job.status != "done":
+        raise HTTPException(409, "Анализ ещё не завершён")
+    p = job.dir / "analysis.json"
+    if not p.exists():
+        raise HTTPException(409, "Результат ещё не готов")
+    result = AnalysisResult(**json.loads(p.read_text(encoding="utf-8")))
+    try:
+        return build_backing(result, payload.style, payload.bars, payload.tempo, payload.use_song_chords)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, f"Не удалось собрать минусовку: {exc}") from exc
+
 
 @app.get("/api/jobs/{job_id}/stem/{name}")
 def job_stem(job_id: str, name: str) -> FileResponse:

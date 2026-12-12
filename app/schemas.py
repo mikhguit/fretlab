@@ -144,6 +144,13 @@ class LyricsUpdate(BaseModel):
     lyrics: list[LyricLine]
 
 
+class BackingRequest(BaseModel):
+    style: str = "rock"
+    bars: int = Field(default=8, ge=2, le=64)
+    tempo: float | None = Field(default=None, ge=40, le=220)
+    use_song_chords: bool = True
+
+
 class JobStatus(BaseModel):
     id: str
     status: Literal["queued", "running", "done", "error"]

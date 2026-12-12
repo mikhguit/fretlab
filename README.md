@@ -39,6 +39,10 @@ locally on your Mac; audio never leaves the machine.
 - **Unified mixer** — MIDI parts and Demucs stems in one panel: M/S for the synth,
   stem checkboxes, “MIDI (all parts)”, minus-track presets, and WAV download.
   For example: all MIDI + only the vocal stem.
+- **Practice backing tracks** — generate blues, rock, metal, pop, funk, jazz,
+  ballad, or reggae from the song chords; set tempo and bars, play in the browser,
+  and download a 44.1 kHz stereo WAV. An external search link opens YouTube for
+  real backing tracks; LAD itself generates copyright-safe practice audio.
 - **Ribbon mode** — horizontal score with smooth auto-scroll; the chord-highlighted
   cursor follows to the right. “Pages” mode is still available in the toolbar.
 - **Original audio synced to tabs** — the player uses your mix; the alphaTab cursor
@@ -74,6 +78,10 @@ Quality presets — “Draft”, “Fast”, “Balanced”, “Maximum”; all 
 under “Advanced”:
 
 ![Presets](docs/img/presets.png)
+
+Practice backing tracks by style, generated locally:
+
+![Practice backing tracks](docs/img/backing.png)
 
 ## Quick start
 
@@ -194,6 +202,8 @@ Key decisions:
 | `GET /api/jobs/{id}` | status, progress, stage |
 | `GET /api/jobs/{id}/result` | full JSON + file links |
 | `PUT /api/jobs/{id}/lyrics` | save corrected lyrics and rebuild sheet/LRC/SRT |
+| `POST /api/jobs/{id}/backing` | generate a style backing track (alphaTex) from the result |
+| `GET /api/backing/styles` | available backing styles |
 | `GET /api/jobs/{id}/file/{alphatex\|midi\|musicxml\|chords\|audio\|stems\|lrc\|srt\|sheet\|chordpro\|muscriptor_mid\|muscriptor_json}` | download |
 | `GET /api/jobs/{id}/stem/{drums\|bass\|other\|vocals\|guitar\|piano}` | one stem |
 | `GET /api/health` | which engines are actually available |
@@ -231,7 +241,7 @@ web/
   demo/                 demo track
 docs/
   RESEARCH.md           tools, models, datasets, licenses
-tests/                  19 fast tests
+tests/                  20 fast tests
 ```
 
 ## Limitations
@@ -268,6 +278,6 @@ pytest
 - [RESEARCH.md](docs/RESEARCH.md) — tools, neural models, datasets, sites, licenses,
   and what was actually tested on this Mac.
 - [NEXT_STEPS.md](docs/NEXT_STEPS.md) — priorities, acceptance criteria, risks.
-- [CHANGELOG.md](CHANGELOG.md) — what changed in 0.10.0.
+- [CHANGELOG.md](CHANGELOG.md) — what changed in 0.11.0.
 - [alphaTab](https://www.alphatab.net/) · [Basic Pitch](https://github.com/spotify/basic-pitch) ·
   [Demucs](https://github.com/adefossez/demucs) · [BTC](https://github.com/jayg996/BTC-ISMIR19)

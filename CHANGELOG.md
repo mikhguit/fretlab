@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 — 2026-12-13
+
+- **Practice backing tracks** by style: blues, rock, metal, pop, funk, jazz,
+  ballad, reggae; generated locally from the song chords.
+- Play in the browser and download **44.1 kHz stereo WAV**.
+- Tempo, bar count, “song chords” toggle, and a YouTube search link for external
+  backing tracks.
+- 20 tests.
+
 ## 0.10.0 — 2026-12-13
 
 - **English is the main README**; Russian moved to `README.ru.md`.

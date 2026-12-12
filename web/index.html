@@ -7,7 +7,7 @@
   <meta name="description" content="Локальный анализ песен: аккорды и гармония, MIDI-транскрипция, табулатуры для гитары, баса и барабанов.">
   <link rel="stylesheet" href="/static/fonts/local.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230b0e13'/%3E%3Cpath d='M9 27c4-1 5-14 9-14s5 13 9 13 4-8 6-9' stroke='%23ffb454' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/styles.css?v=0.10.0">
+  <link rel="stylesheet" href="/static/styles.css?v=0.11.0">
 </head>
 <body>
 <div class="noise"></div>
@@ -297,6 +297,48 @@
           <p class="legal">Текст распознан локально и может содержать ошибки. Не публикуйте чужие тексты без прав.</p>
         </div>
 
+        <div class="card backing-card" id="backingCard" hidden>
+          <div class="card-head compact">
+            <div>
+              <div class="kicker">practice</div>
+              <h3>Минусовки по стилям</h3>
+            </div>
+            <div class="backing-links">
+              <a id="backingSearch" href="#" target="_blank" rel="noopener">Найти в интернете ↗</a>
+            </div>
+          </div>
+          <div class="backing-controls">
+            <label class="mini-field">Стиль
+              <select id="backingStyle">
+                <option value="blues">Блюз</option>
+                <option value="rock" selected>Рок</option>
+                <option value="metal">Металл</option>
+                <option value="pop">Поп</option>
+                <option value="funk">Фанк</option>
+                <option value="jazz">Джаз</option>
+                <option value="ballad">Баллада</option>
+                <option value="reggae">Регги</option>
+              </select>
+            </label>
+            <label class="mini-field">Темп
+              <input id="backingTempo" type="number" min="40" max="220" value="120">
+            </label>
+            <label class="mini-field">Тактов
+              <select id="backingBars">
+                <option value="4">4</option>
+                <option value="8" selected>8</option>
+                <option value="12">12</option>
+                <option value="16">16</option>
+              </select>
+            </label>
+            <label class="backing-use"><input type="checkbox" id="backingUseSong" checked> Аккорды трека</label>
+            <button class="backing-play" id="backingPlay" type="button">▶</button>
+            <span class="backing-time" id="backingTime">0:00 / 0:00</span>
+            <button class="backing-download" id="backingDownload" type="button">Скачать WAV</button>
+          </div>
+          <div class="backing-status" id="backingStatus">Минусовка собирается из аккордов трека и стиля.</div>
+        </div>
+
         <div class="card tab-card">
           <div class="tab-toolbar">
             <div class="toolbar-group">
@@ -467,7 +509,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="/static/vendor/alphaTab.min.js?v=1.9.0"></script>
-<script src="/static/i18n.js?v=0.10.0"></script>
-<script src="/static/app.js?v=0.10.0"></script>
+<script src="/static/i18n.js?v=0.11.0"></script>
+<script src="/static/app.js?v=0.11.0"></script>
 </body>
 </html>

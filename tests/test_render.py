@@ -4,6 +4,7 @@ import mido
 
 from app.schemas import AnalysisResult, BarInfo, ChordEvent, DrumEvent, EngineInfo, KeyInfo, LyricLine, NoteEvent, TrackInfo
 from app.analysis.pipeline import _build_guitar
+from app.backing import build_backing
 from app.tab.chord_sheet import build_sheet
 from app.tab.lyrics_edit import update_lyrics
 from app.tab.render import render_all, score_to_alphatex
@@ -81,6 +82,16 @@ def test_muscriptor_guitar_track():
     assert track is not None
     assert len(track.notes) >= 6
     assert all(n.string and n.fret is not None for n in track.notes)
+
+
+def test_backing_styles():
+    r = make_result(None)
+    for style in ("blues", "rock", "metal", "jazz", "ballad"):
+        data = build_backing(r, style, bars_count=8, tempo=120, use_song_chords=True)
+        assert data["style"] == style
+        assert data["bars"] == 8
+        assert "\\track" in data["alphatex"]
+        assert "Drums" in data["alphatex"]
 
 
 def test_update_lyrics(tmp_path):

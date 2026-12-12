@@ -214,3 +214,27 @@ Object.assign(window.LAD_I18N_EN, {
   "Локальный файл": "Local file",
   "локальный файл": "local file"
 });
+
+Object.assign(window.LAD_I18N_EN, {
+  "Минусовки по стилям": "Practice backing tracks",
+  "Найти в интернете ↗": "Search online ↗",
+  "Стиль": "Style",
+  "Тактов": "Bars",
+  "Аккорды трека": "Song chords",
+  "Скачать WAV": "Download WAV",
+  "Блюз": "Blues",
+  "Рок": "Rock",
+  "Металл": "Metal",
+  "Поп": "Pop",
+  "Фанк": "Funk",
+  "Джаз": "Jazz",
+  "Баллада": "Ballad",
+  "Регги": "Reggae",
+  "Минусовка собирается из аккордов трека и стиля.": "The backing track is built from the song chords and style.",
+  "Настройки изменились — нажмите ▶, чтобы собрать заново.": "Settings changed — press ▶ to rebuild.",
+  "Собираем и синтезируем минусовку…": "Building and synthesizing the backing track…",
+  "Минусовка готова: ": "Backing track ready: ",
+  "Минусовка не собралась: ": "Backing track failed: ",
+  "Не удалось скачать минусовку: ": "Could not download the backing track: ",
+  "Откройте результат анализа": "Open an analysis result first"
+});
