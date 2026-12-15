@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote_plus
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import PlainTextResponse
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -28,6 +29,7 @@ from .config import (
 )
 from .jobs import JobManager
 from .tab.lyrics_edit import update_lyrics
+from .tab.render import score_to_alphatex
 from .backing import STYLES, build_backing
 from .schemas import AnalysisResult, AnalyzeOptions, BackingRequest, HealthInfo, JobStatus, LyricsUpdate
 
@@ -37,7 +39,7 @@ logging.basicConfig(
 )
 log = logging.getLogger("lad")
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 jobs = JobManager()
 
 
@@ -189,6 +191,7 @@ def _files_for(job_id: str) -> dict[str, str]:
         "chordpro": f"/api/jobs/{job_id}/file/chordpro",
         "muscriptor_mid": f"/api/jobs/{job_id}/file/muscriptor_mid",
         "muscriptor_json": f"/api/jobs/{job_id}/file/muscriptor_json",
+        "gp5": f"/api/jobs/{job_id}/file/gp5",
         "audio": f"/api/jobs/{job_id}/file/audio",
         "stems": f"/api/jobs/{job_id}/file/stems",
     }
@@ -260,6 +263,22 @@ def job_backing(job_id: str, payload: BackingRequest) -> dict:
         raise HTTPException(500, f"Не удалось собрать минусовку: {exc}") from exc
 
 
+@app.get("/api/jobs/{job_id}/file/track/{track_id}/alphatex", response_class=PlainTextResponse)
+def job_track_alphatex(job_id: str, track_id: str) -> str:
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Задача не найдена")
+    p = job.dir / "analysis.json"
+    if not p.exists():
+        raise HTTPException(409, "Результат ещё не готов")
+    result = AnalysisResult(**json.loads(p.read_text(encoding="utf-8")))
+    track = next((t for t in result.tracks if t.id == track_id), None)
+    if track is None:
+        raise HTTPException(404, "Партия не найдена")
+    single = result.model_copy(update={"tracks": [track]})
+    return score_to_alphatex(single, result.bars)
+
+
 @app.get("/api/jobs/{job_id}/stem/{name}")
 def job_stem(job_id: str, name: str) -> FileResponse:
     job = jobs.get(job_id)
@@ -289,6 +308,7 @@ def job_file(job_id: str, kind: str) -> FileResponse:
         "chordpro": ("chords_with_lyrics.cho", "text/plain; charset=utf-8", "chords_with_lyrics.cho"),
         "muscriptor_mid": ("muscriptor.mid", "audio/midi", "muscriptor.mid"),
         "muscriptor_json": ("muscriptor.json", "application/json", "muscriptor.json"),
+        "gp5": ("score.gp5", "application/octet-stream", "score.gp5"),
         "audio": ("mix_44k.wav", "audio/wav", "mix.wav"),
     }
     if kind == "stems":
@@ -297,6 +317,15 @@ def job_file(job_id: str, kind: str) -> FileResponse:
         raise HTTPException(404, "Неизвестный файл")
     filename, media, download = names[kind]
     p = job.dir / filename
+    if kind == "gp5" and not p.exists():
+        try:
+            from .tab.gp5 import write_gp5
+
+            result = AnalysisResult(**json.loads((job.dir / "analysis.json").read_text(encoding="utf-8")))
+            write_gp5(result, result.bars, p)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("GP5 export failed")
+            raise HTTPException(500, f"Не удалось собрать GP5: {exc}") from exc
     if not p.exists():
         raise HTTPException(404, "Файл ещё не создан")
     return FileResponse(p, media_type=media, filename=download)

@@ -36,13 +36,18 @@ locally on your Mac; audio never leaves the machine.
   (rhythm, lead, guitar, bass, drums) plays through the synth; M/S works.
 - **Stems right away** — Demucs splits the mix into drums/bass/other/vocals
   (+guitar/piano in 6-stem mode); each stem can be auditioned and muted in the mixer.
-- **Unified mixer** — MIDI parts and Demucs stems in one panel: M/S for the synth,
-  stem checkboxes, “MIDI (all parts)”, minus-track presets, and WAV download.
-  For example: all MIDI + only the vocal stem.
+- **Unified mixer** — MIDI parts and Demucs stems in one panel: per-part MIDI
+  checkboxes, M/S for the synth, stem checkboxes, per-part MIDI audio buffers,
+  minus-track presets, and WAV download. For example: only rhythm MIDI + vocal stem.
+- **Capo and tuning** — the selected capo and tuning now affect all guitar tracks:
+  shapes, frets, sounding pitches, MusicXML and GP5 export.
+- **GP5 export** — Guitar Pro 5 files (PyGuitarPro) with tracks, measures, tabs,
+  drums, tuning and capo offset; also available for existing results on demand.
 - **Practice backing tracks** — generate blues, rock, metal, pop, funk, jazz,
-  ballad, or reggae from the song chords; set tempo and bars, play in the browser,
-  and download a 44.1 kHz stereo WAV. An external search link opens YouTube for
-  real backing tracks; LAD itself generates copyright-safe practice audio.
+  ballad, or reggae from the song chords; set tempo and bars, loop, 4-beat count-in,
+  click/metronome, play in the browser, and download a 44.1 kHz stereo WAV. An
+  external search link opens YouTube for real backing tracks; LAD itself generates
+  copyright-safe practice audio.
 - **Ribbon mode** — horizontal score with smooth auto-scroll; the chord-highlighted
   cursor follows to the right. “Pages” mode is still available in the toolbar.
 - **Original audio synced to tabs** — the player uses your mix; the alphaTab cursor
@@ -204,7 +209,8 @@ Key decisions:
 | `PUT /api/jobs/{id}/lyrics` | save corrected lyrics and rebuild sheet/LRC/SRT |
 | `POST /api/jobs/{id}/backing` | generate a style backing track (alphaTex) from the result |
 | `GET /api/backing/styles` | available backing styles |
-| `GET /api/jobs/{id}/file/{alphatex\|midi\|musicxml\|chords\|audio\|stems\|lrc\|srt\|sheet\|chordpro\|muscriptor_mid\|muscriptor_json}` | download |
+| `GET /api/jobs/{id}/file/{alphatex\|midi\|musicxml\|gp5\|chords\|audio\|stems\|lrc\|srt\|sheet\|chordpro\|muscriptor_mid\|muscriptor_json}` | download |
+| `GET /api/jobs/{id}/file/track/{track_id}/alphatex` | one MIDI part as alphaTex |
 | `GET /api/jobs/{id}/stem/{drums\|bass\|other\|vocals\|guitar\|piano}` | one stem |
 | `GET /api/health` | which engines are actually available |
 | `GET /api/sources?q=...` | links to tab/chord catalogs |
@@ -235,13 +241,14 @@ app/
     structure.py        repeated A/B/C phrases
   tab/
     fretboard.py        tunings, shapes, Viterbi
-    render.py           alphaTex, MIDI, chord chart
+    render.py           alphaTex, MIDI, MusicXML, chord chart
+    gp5.py              Guitar Pro 5 export
 web/
   index.html, static/   UI, alphaTab, fonts
   demo/                 demo track
 docs/
   RESEARCH.md           tools, models, datasets, licenses
-tests/                  20 fast tests
+tests/                  22 fast tests
 ```
 
 ## Limitations
@@ -257,12 +264,14 @@ tests/                  20 fast tests
 - **Lyrics** are recognized from vocals and can be wrong: music, backing vocals, and
   effects hurt ASR; `base` is fast, `small` is more accurate.
 - **The mixer** runs in the browser: Demucs stems and MIDI synthesis do not go through
-  the server, so downloading a minus track requires the tab to stay open.
+  the server, so downloading a minus track requires the tab to stay open. Per-MIDI-part
+  buffers are rendered by alphaTab on demand.
 - **MuScriptor** is stronger than Basic Pitch (multi-instrument, 2026), but its weights
   are CC BY-NC 4.0 (research/non-commercial). LAD keeps it as an optional mode; the
   default pipeline uses Apache-2.0 Basic Pitch.
-- **No GP5 export**: LAD provides MIDI, MusicXML (imported by Guitar Pro 6+/MuseScore),
-  and alphaTex; importing existing GP files works.
+- **GP5 export**: generated with PyGuitarPro; advanced effects (bends, slides,
+  articulations) and exact durations are simplified to a 16th-note grid. MusicXML
+  and MIDI remain the richer formats.
 - ADTOF is an optional dependency with a non-commercial license.
 - LAD does not download tabs from Ultimate Guitar/Songsterr or bypass their protection.
 

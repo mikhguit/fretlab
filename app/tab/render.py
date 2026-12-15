@@ -326,8 +326,17 @@ def render_all(result, bars: list[BarInfo], out_dir: str | Path) -> dict[str, Pa
     lrc = write_lrc(result, out / "lyrics.lrc")
     srt = write_srt(result, out / "lyrics.srt")
     from .chord_sheet import write_sheet_txt, write_chordpro
+    from .gp5 import available as gp5_available, write_gp5
 
     sheet = write_sheet_txt(result, out / "chords_with_lyrics.txt")
     chordpro = write_chordpro(result, out / "chords_with_lyrics.cho")
-    return {"alphatex": tex, "midi": midi, "chords_txt": chart, "musicxml": musicxml,
-            "lrc": lrc, "srt": srt, "sheet": sheet, "chordpro": chordpro}
+    files = {"alphatex": tex, "midi": midi, "chords_txt": chart, "musicxml": musicxml,
+             "lrc": lrc, "srt": srt, "sheet": sheet, "chordpro": chordpro}
+    if gp5_available():
+        try:
+            files["gp5"] = write_gp5(result, bars, out / "score.gp5")
+        except Exception as exc:  # noqa: BLE001
+            import logging
+
+            logging.getLogger("lad.render").exception("GP5 export failed: %s", exc)
+    return files

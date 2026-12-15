@@ -80,6 +80,12 @@
       meta.setAttribute("content", uiLang === "en" ? enMeta : ruMeta);
     }
     translateTree(document.body);
+    if (state.result) {
+      renderEngines(state.result);
+      renderLyrics(state.result);
+      renderCapoHint(state.result);
+      updateBackingSearch();
+    }
   }
 
   function tr(ru, en) { return uiLang === "en" ? en : ru; }
@@ -187,8 +193,10 @@
     },
     backing: {
       ctx: null, buffer: null, source: null, playing: false,
-      startCtx: 0, offset: 0, timer: 0, dirty: true, loading: false,
+      startCtx: 0, offset: 0, timer: 0, dirty: true, loading: false, tempo: 120,
     },
+    midiMix: new Set(),
+    midiBuffers: {},
   };
 
   const STAGES = ["decode", "beats", "chords", "stems", "transcribe", "drums", "lyrics", "tabs", "done"];
@@ -196,9 +204,14 @@
     queued: "В очереди", start: "Подготовка", decode: "Декодирование",
     beats: "Темп и такты", chords: "Распознавание аккордов", stems: "Разделение инструментов",
     transcribe: "Транскрипция нот", drums: "Барабаны", lyrics: "Распознавание текста",
-    tabs: "Сборка табулатур",
-    render: "Рендер", done: "Готово",
+    tabs: "Сборка табулатур", render: "Рендер", done: "Готово",
   };
+  const STAGE_EN = {
+    queued: "Queued", start: "Preparing", decode: "Decoding", beats: "Tempo and bars",
+    chords: "Chord recognition", stems: "Stem separation", transcribe: "Note transcription",
+    drums: "Drums", lyrics: "Lyric recognition", tabs: "Building tabs", render: "Rendering", done: "Done",
+  };
+  const stageLabel = (stage) => (uiLang === "en" ? STAGE_EN : STAGE_RU)[stage] || stage || "";
 
   const fmt = {
     time(sec) {
@@ -211,7 +224,7 @@
     },
     key(label) {
       if (!label) return "—";
-      return label.replace(/\bmajor\b/i, "мажор").replace(/\bminor\b/i, "минор");
+      return uiLang === "en" ? label : label.replace(/\bmajor\b/i, "мажор").replace(/\bminor\b/i, "минор");
     },
     engine(v) {
       return ({
@@ -268,7 +281,7 @@
     $("#fileName").textContent = file.name;
     $("#fileChip").hidden = false;
     $("#analyzeBtn").disabled = false;
-    $("#uploadHint").textContent = `${(file.size / 1048576).toFixed(1)} МБ · готов к разбору`;
+    $("#uploadHint").textContent = `${(file.size / 1048576).toFixed(1)} ${tr("МБ", "MB")} · ${tr("готов к разбору", "ready to analyze")}`;
     dropZone.classList.remove("drag");
   }
 
@@ -436,9 +449,8 @@
     const pct = Math.max(0, Math.min(100, Number(job.progress) || 0));
     $("#progressPct").textContent = pct;
     $("#progressBar").style.width = `${pct}%`;
-    $("#progressMsg").textContent = job.message || STAGE_RU[job.stage] || "Работаем";
-    const current = STAGE_RU[job.stage] || job.stage || "";
-    if (job.stage && STAGE_RU[job.stage]) $("#progressTitle").textContent = `${STAGE_RU[job.stage]}…`;
+    $("#progressMsg").textContent = job.message || stageLabel(job.stage) || tr("Работаем", "Working");
+    if (job.stage && stageLabel(job.stage)) $("#progressTitle").textContent = `${stageLabel(job.stage)}…`;
     const idx = STAGES.indexOf(job.stage === "render" ? "tabs" : job.stage);
     $$("#stageList li").forEach((li) => {
       const i = STAGES.indexOf(li.dataset.stage);
@@ -471,18 +483,28 @@
     }
   }
 
+  function renderCapoHint(r) {
+    if (!r) return;
+    if (r.capo > 0) {
+      $("#capoHint").innerHTML = tr(`Капо <b>${r.capo}</b> — табы с капо`, `Capo <b>${r.capo}</b> — tabs with capo`);
+    } else if (r.capo_suggestion > 0) {
+      $("#capoHint").innerHTML = tr(`Подсказка: капо <b>${r.capo_suggestion}</b> — удобнее открытые формы`,
+        `Tip: capo <b>${r.capo_suggestion}</b> — easier open shapes`);
+    } else {
+      $("#capoHint").textContent = tr("Капо не требуется", "No capo needed");
+    }
+  }
+
   function renderResult(r) {
     state.lyricsEditing = false;
-    $("#resultKicker").textContent = `разбор · ${r.bars.length} тактов · ${fmt.dur(r.duration)}`;
+    $("#resultKicker").textContent = `${tr("разбор", "analysis")} · ${r.bars.length} ${tr("тактов", "bars")} · ${fmt.dur(r.duration)}`;
     $("#songTitle").textContent = r.title || "Без названия";
     $("#songArtist").textContent = r.artist ? r.artist : "локальный файл";
     $("#badgeKey").textContent = fmt.key(r.key.label);
     $("#badgeTempo").textContent = `${Math.round(r.tempo)} BPM`;
     $("#badgeDuration").textContent = fmt.dur(r.duration);
     $("#badgeMeter").textContent = `${r.time_signature}/4`;
-    $("#capoHint").innerHTML = r.capo_suggestion > 0
-      ? `Капо <b>${r.capo_suggestion}</b> — удобнее открытые формы`
-      : "Капо не требуется";
+    renderCapoHint(r);
     $("#keyHint").innerHTML = `Тональность <b>${escapeHtml(fmt.key(r.key.label))}</b> · ${Math.round((r.key.confidence || 0) * 100)}% уверенности`;
 
     renderChordRibbon(r);
@@ -495,6 +517,7 @@
     $("#downloadMidi").href = r.files.midi;
     $("#downloadTex").href = r.files.alphatex;
     $("#downloadMusicXml").href = r.files.musicxml;
+    if ($("#downloadGp5")) $("#downloadGp5").href = r.files.gp5 || "#";
     $("#downloadChords").href = r.files.chords;
     $("#downloadStems").href = r.files.stems;
     $("#downloadAudio").href = r.files.audio;
@@ -698,6 +721,10 @@
     api.scoreLoaded.on((score) => {
       state.scoreLoaded = true;
       state.tracks = score.tracks;
+      score.tracks.forEach((tr, idx) => {
+        const capo = state.result?.tracks?.[idx]?.capo || 0;
+        if (capo) tr.staves.forEach((st) => { st.capo = capo; });
+      });
       state.visible = new Set(score.tracks.map((_, i) => i));
       buildTrackChips();
       buildMixer();
@@ -840,10 +867,17 @@
     state.tracks.forEach((t, i) => {
       const row = document.createElement("div");
       row.className = "mix-row";
-      row.innerHTML = `<span class="mix-name" title="${escapeHtml(t.name)}">${escapeHtml(trackRu(t.name))}</span>
+      row.innerHTML = `<label class="midi-mix"><input type="checkbox" data-k="x"> ${tr("в микс", "mix")}</label>
+        <span class="mix-name" title="${escapeHtml(t.name)}">${escapeHtml(trackRu(t.name))}</span>
         <button class="mix-btn play-track" data-k="p" title="Слушать партию (MIDI)">▶</button>
         <button class="mix-btn" data-k="m" title="Mute">M</button>
         <button class="mix-btn solo" data-k="s" title="Solo">S</button>`;
+      const x = row.querySelector('[data-k="x"]');
+      x.checked = state.midiMix.has(i);
+      x.addEventListener("change", () => {
+        if (x.checked) state.midiMix.add(i); else state.midiMix.delete(i);
+        syncMidiMaster();
+      });
       const m = row.querySelector('[data-k="m"]');
       const s = row.querySelector('[data-k="s"]');
       m.addEventListener("click", () => {
@@ -926,6 +960,10 @@
     drums: "Барабаны", bass: "Бас", other: "Другое", vocals: "Вокал",
     guitar: "Гитара", piano: "Пиано",
   };
+  const STEM_RU_EN = {
+    drums: "Drums", bass: "Bass", other: "Other", vocals: "Vocals",
+    guitar: "Guitar", piano: "Piano",
+  };
 
   function stopBacking(reset = false) {
     if (state.backing.source) {
@@ -952,7 +990,7 @@
     state.backing.buffer = null;
     state.backing.dirty = true;
     const status = $("#backingStatus");
-    if (status) status.textContent = "Настройки изменились — нажмите ▶, чтобы собрать заново.";
+    if (status) status.textContent = tr("Настройки изменились — нажмите ▶, чтобы собрать заново.", "Settings changed — press ▶ to rebuild.");
   }
 
   function updateBackingSearch() {
@@ -975,7 +1013,7 @@
     stopBacking(true);
     state.backing.buffer = null;
     state.backing.dirty = true;
-    $("#backingStatus").textContent = "Минусовка собирается из аккордов трека и стиля.";
+    $("#backingStatus").textContent = tr("Минусовка собирается из аккордов трека и стиля.", "The backing track is built from the song chords and style.");
     updateBackingSearch();
   }
 
@@ -992,7 +1030,7 @@
     return buf;
   }
 
-  async function synthAlphaTex(tex) {
+  async function synthAlphaTex(tex, audioCtx = null) {
     const host = document.createElement("div");
     host.style.cssText = "position:fixed;left:-10000px;top:0;width:900px;height:80px;opacity:0;pointer-events:none";
     document.body.appendChild(host);
@@ -1008,6 +1046,10 @@
       tex: true,
     });
     try {
+      let sfReady = false;
+      let sfResolve;
+      const sfPromise = new Promise((resolve) => { sfResolve = resolve; });
+      api.soundFontLoaded.on(() => { sfReady = true; sfResolve(); });
       await new Promise((resolve, reject) => {
         let settled = false;
         const timer = setTimeout(() => {
@@ -1021,7 +1063,13 @@
         if (api.error && api.error.on) api.error.on(fail);
         api.tex(tex);
       });
-      let ctx = state.backing.ctx;
+      if (!sfReady) {
+        await Promise.race([
+          sfPromise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error("soundfont не загрузился")), 15000)),
+        ]);
+      }
+      let ctx = audioCtx || state.backing.ctx;
       if (!ctx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         try { ctx = new Ctx({ sampleRate: 44100 }); }
@@ -1075,6 +1123,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Не удалось собрать минусовку");
       state.backing.buffer = await synthAlphaTex(data.alphatex);
+      state.backing.tempo = data.tempo || 120;
       state.backing.dirty = false;
       state.backing.offset = 0;
       $("#backingTime").textContent = `0:00 / ${fmt.time(state.backing.buffer.duration)}`;
@@ -1086,37 +1135,82 @@
     }
   }
 
+  function playClick(ctx, at, accent = false) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = accent ? 1500 : 1000;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(accent ? 0.28 : 0.18, at + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.075);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + 0.09);
+  }
+
+  function scheduleBackingClicks(ctx, startAt, offset, duration, tempo) {
+    const beat = 60 / Math.max(40, Number(tempo) || 120);
+    const first = Math.ceil(offset / beat - 1e-6) * beat;
+    for (let t = first; t < duration; t += beat) {
+      const n = Math.round(t / beat);
+      playClick(ctx, startAt + (t - offset), n % 4 === 0);
+    }
+  }
+
+  function startBackingSource(ctx, startAt, offset) {
+    const source = ctx.createBufferSource();
+    source.buffer = state.backing.buffer;
+    source.connect(ctx.destination);
+    source.start(startAt, offset);
+    state.backing.source = source;
+    state.backing.startCtx = startAt;
+    const dur = state.backing.buffer.duration;
+    if ($("#backingClick").checked) {
+      scheduleBackingClicks(ctx, startAt, offset, dur, state.backing.tempo);
+    }
+    source.onended = () => {
+      if (!state.backing.playing) return;
+      if ($("#backingLoop").checked) {
+        state.backing.offset = 0;
+        startBackingSource(ctx, ctx.currentTime + 0.08, 0);
+      } else {
+        stopBacking(true);
+      }
+    };
+  }
+
   async function toggleBacking() {
     if (state.backing.playing) { stopBacking(); return; }
     try {
       if (!state.backing.buffer || state.backing.dirty) await generateBacking();
       const ctx = state.backing.ctx;
       if (ctx.state === "suspended") await ctx.resume();
-      const source = ctx.createBufferSource();
-      source.buffer = state.backing.buffer;
-      source.connect(ctx.destination);
-      const startAt = ctx.currentTime + 0.04;
-      source.start(startAt, state.backing.offset || 0);
-      state.backing.source = source;
-      state.backing.startCtx = startAt;
-      state.backing.playing = true;
-      source.onended = () => { if (state.backing.playing) stopBacking(true); };
-      $("#backingPlay").textContent = "❚❚";
-      $("#backingPlay").classList.add("on");
       if (state.api) { try { state.api.pause(); } catch (_) {} }
       const media = $("#originalAudio"); if (media) media.pause();
       pauseMixer();
+      const beat = 60 / Math.max(40, Number(state.backing.tempo) || 120);
+      let startAt = ctx.currentTime + 0.06;
+      const offset = state.backing.offset || 0;
+      if (offset === 0 && $("#backingCountIn").checked) {
+        for (let i = 0; i < 4; i++) playClick(ctx, startAt + i * beat, i === 0);
+        startAt += 4 * beat;
+      }
+      state.backing.playing = true;
+      startBackingSource(ctx, startAt, offset);
+      $("#backingPlay").textContent = "❚❚";
+      $("#backingPlay").classList.add("on");
       state.backing.timer = window.setInterval(() => {
         const t = (state.backing.offset || 0) + (ctx.currentTime - state.backing.startCtx);
-        $("#backingTime").textContent = `${fmt.time(t)} / ${fmt.time(state.backing.buffer.duration)}`;
-        if (t >= state.backing.buffer.duration) stopBacking(true);
+        const dur = state.backing.buffer.duration;
+        const shown = t < 0 ? 0 : (state.backing.playing && t > dur ? t % dur : t);
+        $("#backingTime").textContent = `${fmt.time(shown)} / ${fmt.time(dur)}`;
+        if (t >= dur && !$("#backingLoop").checked) stopBacking(true);
       }, 100);
     } catch (err) {
       $("#backingStatus").textContent = err.message || String(err);
       toast(tr("Минусовка не собралась: ", "Backing track failed: ") + (err.message || err), true);
     }
   }
-
   async function downloadBacking() {
     try {
       if (!state.backing.buffer || state.backing.dirty) await generateBacking();
@@ -1149,6 +1243,8 @@
       sources: [], playing: false, startCtx: 0, offset: 0, timer: 0, loading: false,
       rate: 44100,
     };
+    state.midiMix = new Set();
+    state.midiBuffers = {};
     if (!names.length) { card.hidden = true; box.innerHTML = ""; return; }
     card.hidden = false;
     box.innerHTML = names.map((name) => `
@@ -1161,6 +1257,7 @@
       el.addEventListener("change", applyMixerGains);
     });
     $("#mixMidi").checked = false;
+    $("#mixMidi").indeterminate = false;
     $("#mixMidiGain").value = "70";
     $("#mixStatus").textContent = uiLang === "en"
       ? `Demucs: ${names.length} stem(s). Choose parts and press ▶.`
@@ -1181,9 +1278,9 @@
       Object.entries(state.mix.gains).forEach(([name, node]) => {
         node.gain.value = _stemGain(name);
       });
-      if (state.mix.midiGain) {
-        const on = $("#mixMidi").checked;
-        state.mix.midiGain.gain.value = on ? Number($("#mixMidiGain").value) / 100 : 0;
+      if (state.mix.midiGains) {
+        const g = Number($("#mixMidiGain").value) / 100;
+        state.mix.midiGains.forEach((node) => { node.gain.value = g; });
       }
     }
   }
@@ -1202,58 +1299,56 @@
       const stems = state.result?.stems || {};
       for (const [name, url] of Object.entries(stems)) {
         if (state.mix.buffers[name]) continue;
-        $("#mixStatus").textContent = `Загружаем стем «${STEM_RU[name] || name}»…`;
+        $("#mixStatus").textContent = tr(`Загружаем стем «${STEM_RU[name] || name}»…`, `Loading stem “${STEM_RU_EN[name] || name}”…`);
         const data = await (await fetch(url)).arrayBuffer();
         state.mix.buffers[name] = await ctx.decodeAudioData(data);
       }
-      $("#mixStatus").textContent = "Стемы готовы.";
+      $("#mixStatus").textContent = tr("Стемы готовы.", "Stems are ready.");
     } finally {
       state.mix.loading = false;
     }
   }
 
-  async function ensureMidiBuffer() {
-    if (state.mix.midi) return;
-    if (!state.api) throw new Error("MIDI-плеер ещё не готов");
-    if (!state.mix.ctx) {
+  function syncMidiMaster() {
+    const master = $("#mixMidi");
+    const n = state.tracks.length;
+    const all = n > 0 && state.midiMix.size === n;
+    if (master) {
+      master.checked = all;
+      master.indeterminate = state.midiMix.size > 0 && !all;
+    }
+    document.querySelectorAll("#trackMixer .mix-row").forEach((row, i) => {
+      const cb = row.querySelector('[data-k="x"]');
+      if (cb) cb.checked = state.midiMix.has(i);
+    });
+  }
+
+  function setMidiMixAll(on) {
+    state.midiMix = new Set(on ? state.tracks.map((_, i) => i) : []);
+    syncMidiMaster();
+  }
+
+  async function ensureMidiTrackBuffers() {
+    const ids = [...state.midiMix];
+    if (!ids.length) return;
+    const ctx = state.mix.ctx || (() => {
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      try { state.mix.ctx = new Ctx({ sampleRate: 44100 }); }
-      catch (_) { state.mix.ctx = new Ctx(); }
+      try { return new Ctx({ sampleRate: 44100 }); } catch (_) { return new Ctx(); }
+    })();
+    state.mix.ctx = ctx;
+    state.mix.rate = ctx.sampleRate || 44100;
+    for (const idx of ids) {
+      if (state.midiBuffers[idx]) continue;
+      const meta = state.result?.tracks?.[idx];
+      if (!meta) continue;
+      $("#mixStatus").textContent = tr(`Рендерим MIDI: ${meta.name}…`, `Rendering MIDI: ${meta.name}…`);
+      const url = `/api/jobs/${state.jobId}/file/track/${encodeURIComponent(meta.id)}/alphatex`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`track alphaTex ${res.status}`);
+      const tex = await res.text();
+      state.midiBuffers[idx] = await synthAlphaTex(tex, ctx);
     }
-    const ctx = state.mix.ctx;
-    $("#mixStatus").textContent = "Рендерим MIDI в аудио…";
-    const rate = ctx.sampleRate || 44100;
-    state.mix.rate = rate;
-    const options = new alphaTab.synth.AudioExportOptions();
-    options.sampleRate = rate;
-    options.masterVolume = 0.9;
-    const exporter = await state.api.exportAudio(options);
-    const chunks = [];
-    let total = 0;
-    try {
-      while (true) {
-        const chunk = await exporter.render(1000);
-        if (!chunk) break;
-        chunks.push(chunk.samples);
-        total += chunk.samples.length;
-      }
-    } finally {
-      exporter.destroy();
-    }
-    const frames = Math.floor(total / 2);
-    if (!frames) throw new Error("MIDI-экспорт пуст");
-    const buf = ctx.createBuffer(2, frames, rate);
-    const left = buf.getChannelData(0), right = buf.getChannelData(1);
-    let p = 0;
-    for (const c of chunks) {
-      for (let i = 0; i + 1 < c.length; i += 2) {
-        left[p] = c[i];
-        right[p] = c[i + 1];
-        p++;
-      }
-    }
-    state.mix.midi = buf;
-    $("#mixStatus").textContent = `MIDI готов (${Math.round(frames / rate)} с).`;
+    $("#mixStatus").textContent = tr("MIDI-партии готовы.", "MIDI parts are ready.");
   }
 
   function updateMixerTime(elapsed, total) {
@@ -1265,7 +1360,7 @@
     if (state.mix.playing) { pauseMixer(); return; }
     try {
       await ensureMixBuffers();
-      if ($("#mixMidi").checked) await ensureMidiBuffer();
+      if (state.midiMix.size) await ensureMidiTrackBuffers();
       const ctx = state.mix.ctx;
       if (ctx.state === "suspended") await ctx.resume();
       const start = ctx.currentTime + 0.06;
@@ -1283,26 +1378,31 @@
         sources.push(src);
         gains[name] = g;
       });
-      let midiGain = null;
-      if (state.mix.midi && offset < state.mix.midi.duration) {
+      const midiGains = [];
+      const midiGainValue = Number($("#mixMidiGain").value) / 100;
+      state.midiMix.forEach((idx) => {
+        const buf = state.midiBuffers[idx];
+        if (!buf || offset >= buf.duration) return;
         const src = ctx.createBufferSource();
-        src.buffer = state.mix.midi;
-        midiGain = ctx.createGain();
-        midiGain.gain.value = $("#mixMidi").checked ? Number($("#mixMidiGain").value) / 100 : 0;
-        src.connect(midiGain).connect(ctx.destination);
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = midiGainValue;
+        src.connect(g).connect(ctx.destination);
         src.start(start, offset);
         sources.push(src);
-      }
+        midiGains.push(g);
+      });
       state.mix.sources = sources;
       state.mix.gains = gains;
-      state.mix.midiGain = midiGain;
+      state.mix.midiGains = midiGains;
       state.mix.startCtx = start;
       state.mix.playing = true;
       if (state.api) { try { state.api.pause(); } catch (_) {} }
       const media = $("#originalAudio"); if (media) media.pause();
       const btn = $("#mixPlay"); btn.textContent = "❚❚"; btn.classList.add("on");
-      const maxDur = Math.max(...Object.values(state.mix.buffers).map((b) => b.duration),
-                              state.mix.midi ? state.mix.midi.duration : 0);
+      let maxDur = Math.max(...Object.values(state.mix.buffers).map((b) => b.duration),
+                            ...Object.values(state.midiBuffers).map((b) => b.duration), 0);
+      if (state.result?.duration) maxDur = Math.min(maxDur, state.result.duration);
       state.mix.timer = window.setInterval(() => {
         const t = (state.mix.offset || 0) + (ctx.currentTime - state.mix.startCtx);
         updateMixerTime(t, maxDur);
@@ -1310,7 +1410,7 @@
       }, 100);
     } catch (err) {
       $("#mixStatus").textContent = err.message || String(err);
-      toast("Не удалось запустить микс: " + (err.message || err), true);
+      toast(tr("Не удалось запустить микс: ", "Could not start the mix: ") + (err.message || err), true);
     }
   }
 
@@ -1359,11 +1459,11 @@
   async function downloadMix() {
     try {
       await ensureMixBuffers();
-      if ($("#mixMidi").checked) await ensureMidiBuffer();
+      if (state.midiMix.size) await ensureMidiTrackBuffers();
       const bufs = state.mix.buffers;
       let frames = 0;
       Object.values(bufs).forEach((b) => { frames = Math.max(frames, b.length); });
-      if (state.mix.midi) frames = Math.max(frames, state.mix.midi.length);
+      Object.values(state.midiBuffers).forEach((b) => { frames = Math.max(frames, b.length); });
       const rate = state.mix.rate || state.mix.ctx?.sampleRate || 44100;
       if (state.result?.duration) frames = Math.min(frames, Math.round(state.result.duration * rate));
       if (!frames) throw new Error("Нет стемов для микса");
@@ -1374,27 +1474,32 @@
         const l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
         for (let i = 0; i < buf.length; i++) { left[i] += l[i] * g; right[i] += r[i] * g; }
       });
-      if (state.mix.midi && $("#mixMidi").checked) {
-        const g = Number($("#mixMidiGain").value) / 100;
-        const l = state.mix.midi.getChannelData(0);
-        const r = state.mix.midi.numberOfChannels > 1 ? state.mix.midi.getChannelData(1) : l;
-        for (let i = 0; i < state.mix.midi.length; i++) { left[i] += l[i] * g; right[i] += r[i] * g; }
-      }
+      const midiGainValue = Number($("#mixMidiGain").value) / 100;
+      state.midiMix.forEach((idx) => {
+        const buf = state.midiBuffers[idx];
+        if (!buf || !midiGainValue) return;
+        const l = buf.getChannelData(0);
+        const r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
+        for (let i = 0; i < buf.length && i < frames; i++) {
+          left[i] += l[i] * midiGainValue;
+          right[i] += r[i] * midiGainValue;
+        }
+      });
       let peak = 0;
       for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
       if (peak > 0.95) {
         const s = 0.95 / peak;
         for (let i = 0; i < frames; i++) { left[i] *= s; right[i] *= s; }
       }
-      const name = $("#mixMidi").checked ? "lad_mix_with_midi.wav" : "lad_minus.wav";
+      const name = state.midiMix.size ? "lad_mix_with_midi.wav" : "lad_minus.wav";
       const url = URL.createObjectURL(encodeWav(left, right, state.mix.rate || state.mix.ctx?.sampleRate || 44100));
       const a = document.createElement("a");
       a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      $("#mixStatus").textContent = "Микс готов: " + name;
+      $("#mixStatus").textContent = tr("Микс готов: ", "Mix ready: ") + name;
     } catch (err) {
       $("#mixStatus").textContent = err.message || String(err);
-      toast("Не удалось собрать микс: " + (err.message || err), true);
+      toast(tr("Не удалось собрать микс: ", "Could not build the mix: ") + (err.message || err), true);
     }
   }
 
@@ -1475,7 +1580,9 @@
       return;
     }
     card.hidden = false;
-    const langMap = { ru: "русский", en: "английский", uk: "украинский", de: "немецкий", fr: "французский" };
+    const langMap = uiLang === "en"
+      ? { ru: "Russian", en: "English", uk: "Ukrainian", de: "German", fr: "French" }
+      : { ru: "русский", en: "английский", uk: "украинский", de: "немецкий", fr: "французский" };
     $("#lyricsLang").textContent = r.lyrics_language ? (langMap[r.lyrics_language] || r.lyrics_language) : "";
     $("#downloadLrc").href = r.files.lrc || "#";
     $("#downloadSheet").href = r.files.sheet || "#";
@@ -1577,12 +1684,17 @@
   $("#backingTempo").addEventListener("input", backingChanged);
   $("#backingBars").addEventListener("change", backingChanged);
   $("#backingUseSong").addEventListener("change", backingChanged);
+  ["#backingLoop", "#backingCountIn", "#backingClick"].forEach((sel) => {
+    $(sel).addEventListener("change", () => {
+      if (sel === "#backingLoop" && state.backing.playing && !$(sel).checked) {
+        state.backing.offset = 0;
+      }
+    });
+  });
   $("#mixDownload").addEventListener("click", downloadMix);
   $("#mixMidiGain").addEventListener("input", applyMixerGains);
-  $("#mixMidi").addEventListener("change", async (e) => {
-    if (e.target.checked) {
-      try { await ensureMidiBuffer(); } catch (err) { toast("MIDI не готов: " + err.message, true); e.target.checked = false; }
-    }
+  $("#mixMidi").addEventListener("change", (e) => {
+    setMidiMixAll(e.target.checked);
     applyMixerGains();
   });
   document.querySelectorAll("#mixPresets [data-preset], .mix-presets [data-preset]").forEach((b) => {

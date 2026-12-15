@@ -127,6 +127,7 @@ class AnalysisResult(BaseModel):
     tempo: float
     time_signature: int = 4
     key: KeyInfo
+    capo: int = 0
     capo_suggestion: int = 0
     engines: EngineInfo
     chords: list[ChordEvent]

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0 — 2026-12-15
+
+- **Capo and tuning fixed** across rhythm, lead, polyphonic guitar, alphaTab,
+  MusicXML and GP5; 1-based effective capo in results.
+- **Per-part MIDI mixing**: checkboxes for rhythm/lead/guitar/bass/drums, separate
+  alphaTab-rendered buffers, mix preview and WAV download with selected MIDI parts.
+- **Backing practice tools**: loop, 4-beat count-in, click/metronome.
+- **Guitar Pro 5 export** via PyGuitarPro, including tracks, measures, drums,
+  tuning and capo; generated on demand for existing results.
+- **Localization**: dynamic progress/warnings/toasts and new controls translated.
+- 22 tests.
+
 ## 0.11.0 — 2026-12-13
 
 - **Practice backing tracks** by style: blues, rock, metal, pop, funk, jazz,

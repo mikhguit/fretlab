@@ -17,6 +17,8 @@ LAD использует следующие сторонние компонен�
 - **ADTOF-pytorch** — порт ADTOF (Zehren et al.). Оригинальные веса ADTOF —
   CC BY-NC-SA 4.0; пакет не входит в базовую поставку LAD и ставится отдельно.
   https://github.com/MZehren/ADTOF · https://github.com/xavriley/ADTOF-pytorch
+- **PyGuitarPro** — Perlence, LGPL-3.0; используется для экспорта GP5.
+  https://github.com/Perlence/PyGuitarPro
 - **MuScriptor.cpp / MuScriptor GGUF** — код MIT; веса MuScriptor small
   распространяются под **CC BY-NC 4.0** (research/non-commercial).
   `vendor/muscriptor/` — бинарник, `models/muscriptor/` — веса; лицензии рядом.

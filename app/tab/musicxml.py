@@ -158,6 +158,8 @@ def _measure_notes(part: ET.Element, track: TrackInfo, bar: BarInfo, bar_period:
         if track.id in {"rhythm", "lead", "bass"}:
             details = _sub(attrs, "staff-details")
             _sub(details, "staff-lines", "6" if track.id != "bass" else "4")
+            if getattr(track, "capo", 0):
+                _sub(details, "capo", str(track.capo))
             tuning = track.tuning or (["E4", "B3", "G3", "D3", "A2", "E2"] if track.id != "bass"
                                       else ["G2", "D2", "A1", "E1"])
             for i, name in enumerate(reversed(tuning), start=1):

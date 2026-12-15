@@ -21,7 +21,8 @@ from ..tab.chord_sheet import build_sheet
 from ..tab.render import render_all
 from ..theory import (
     Chord, capo_suggestions, chord_label, estimate_key_from_chords,
-    key_label, note_name, parse_harte, prefer_flats, relative_key, roman_numeral,
+    key_label, note_name, parse_harte, prefer_flats, quality_intervals,
+    relative_key, roman_numeral,
 )
 from .beats import BeatGrid, choose_beats, grid_step
 from .chords import ChordSegment, recognize_chords
@@ -69,11 +70,13 @@ def run(job) -> None:
     key = KeyInfo(tonic=note_name(tonic, flats), mode=mode,
                   label=key_label(tonic, mode, flats), confidence=key_conf,
                   relative=relative_key(tonic, mode, flats))
-    capo = 0
+    capo_hint = 0
     try:
-        capo = capo_suggestions(tonic, mode)[0]["capo"]
+        capo_hint = capo_suggestions(tonic, mode)[0]["capo"]
     except Exception:
         pass
+    capo = int(opts.get("capo") or 0)
+    tuning = opts.get("tuning", "standard") or "standard"
 
     bars = _bars_with_chords(grid, segs, tonic, mode, flats)
     sections = detect_sections(bars)
@@ -197,15 +200,16 @@ def run(job) -> None:
 
     _progress(job, 76, "tabs", "Строим табулатуры")
     tracks: list[TrackInfo] = []
-    rhythm = _build_rhythm(bars, grid, activity, opts.get("difficulty", "standard"), capo, segs)
+    rhythm = _build_rhythm(bars, grid, activity, opts.get("difficulty", "standard"),
+                           capo, segs, tuning=tuning)
     if rhythm.notes:
         tracks.append(rhythm)
-    lead = _build_lead(guitar_notes, bars, grid, opts.get("tuning", "standard"), duration,
-                       min_pitch=60 if note_engine == "muscriptor" else 67)
+    lead = _build_lead(guitar_notes, bars, grid, tuning, duration,
+                       min_pitch=60 if note_engine == "muscriptor" else 67, capo=capo)
     if lead and lead.notes:
         tracks.append(lead)
     if note_engine == "muscriptor" and muscriptor_guitar:
-        guitar_track = _build_guitar(muscriptor_guitar, grid, duration, tuning=opts.get("tuning", "standard"))
+        guitar_track = _build_guitar(muscriptor_guitar, grid, duration, tuning=tuning, capo=capo)
         if guitar_track and guitar_track.notes:
             tracks.append(guitar_track)
     bass = _build_bass(bass_notes, bars, grid, duration, warnings, stem_engine,
@@ -242,7 +246,8 @@ def run(job) -> None:
         tempo=grid.tempo,
         time_signature=grid.time_signature,
         key=key,
-        capo_suggestion=capo,
+        capo=capo,
+        capo_suggestion=capo_hint,
         engines=EngineInfo(beats=beat_engine, chords=chord_engine, notes=note_engine,
                            stems=stem_engine, drums=drum_engine, lyrics=lyrics_engine,
                            devices="CPU"),
@@ -335,11 +340,12 @@ def _choose_voicing(ch: Chord, prev_center: float, difficulty: str) -> tuple[lis
 
 
 def _build_rhythm(bars: list[BarInfo], grid: BeatGrid, activity: list[float], difficulty: str,
-                  capo: int, segments: list[ChordSegment] | None = None) -> TrackInfo:
+                  capo: int, segments: list[ChordSegment] | None = None,
+                  tuning: str = "standard") -> TrackInfo:
     track = TrackInfo(
         id="rhythm", name="Rhythm Guitar", name_ru="Ритм-гитара",
         instrument="acoustic_guitar", midi_program=25, channel=0,
-        tuning=tuning_names("standard"), capo=0, role="rhythm",
+        tuning=tuning_names(tuning), capo=capo, role="rhythm",
     )
     prev_center = 3.0
     step = grid_step(grid.tempo, 2)  # 8-е
@@ -370,12 +376,33 @@ def _build_rhythm(bars: list[BarInfo], grid: BeatGrid, activity: list[float], di
             key = (ch.root, ch.quality)
             changed = key != current_key
             if changed:
-                chosen = _choose_voicing(ch, prev_center, difficulty)
-                if chosen is None:
-                    continue
-                frets, prev_center = chosen
+                if tuning == "standard":
+                    shape = Chord(root=(ch.root - capo) % 12, quality=ch.quality)
+                    chosen = _choose_voicing(shape, prev_center, difficulty)
+                    frets = chosen[0] if chosen else None
+                    if chosen:
+                        prev_center = chosen[1]
+                else:
+                    shape = Chord(root=(ch.root - capo) % 12, quality=ch.quality)
+                    intervals = quality_intervals(shape.quality)[:4]
+                    base = 48 + shape.root
+                    pitches = [base + i for i in intervals]
+                    fing = assign_chord(pitches, tuning=tuning, max_fret=19)
+                    frets = [f.fret for f in fing] if fing else None
                 current_key = key
-            for s, fret, pitch in voicing_notes(frets, capo=0):
+                if not frets:
+                    continue
+            if tuning == "standard":
+                chord_notes = [(s, fret, pitch + capo) for s, fret, pitch in voicing_notes(frets, capo=0)]
+            else:
+                # уже получили аппликатуру в выбранном строе; pitch считаем от струн
+                shape = Chord(root=(ch.root - capo) % 12, quality=ch.quality)
+                intervals = quality_intervals(shape.quality)[:4]
+                base = 48 + shape.root
+                pitches = [base + i for i in intervals]
+                fing = assign_chord(pitches, tuning=tuning, max_fret=19) or []
+                chord_notes = [(f.string, f.fret, p + capo) for f, p in zip(fing, pitches)]
+            for s, fret, pitch in chord_notes:
                 track.notes.append(NoteEvent(
                     start=round(start, 3), duration=round(step * 0.85, 3), pitch=pitch,
                     velocity=82 if slot == 0 or changed else 66,
@@ -406,7 +433,7 @@ def _top_voice(notes: list[NoteEvent]) -> list[NoteEvent]:
 
 
 def _build_lead(notes: list[NoteEvent], bars: list[BarInfo], grid: BeatGrid,
-                tuning: str, duration: float, min_pitch: int = 67) -> TrackInfo | None:
+                tuning: str, duration: float, min_pitch: int = 67, capo: int = 0) -> TrackInfo | None:
     line = _top_voice([n for n in notes if min_pitch <= n.pitch <= 96])
     if not line:
         return None
@@ -424,7 +451,7 @@ def _build_lead(notes: list[NoteEvent], bars: list[BarInfo], grid: BeatGrid,
                            pitch=n.pitch, velocity=n.velocity, source=n.source))
     q.sort(key=lambda n: n.start)
     q = q[:400]
-    fingers = assign_mono([n.pitch for n in q], tuning="standard")
+    fingers = assign_mono([n.pitch - capo for n in q], tuning=tuning)
     out = []
     for n, f in zip(q, fingers):
         if f is None:
@@ -435,7 +462,7 @@ def _build_lead(notes: list[NoteEvent], bars: list[BarInfo], grid: BeatGrid,
     return TrackInfo(
         id="lead", name="Lead Guitar", name_ru="Соло-гитара",
         instrument="electric_guitar", midi_program=30, channel=1,
-        tuning=tuning_names("standard"), role="lead", notes=out,
+        tuning=tuning_names(tuning), capo=capo, role="lead", notes=out,
     )
 
 
@@ -492,7 +519,7 @@ def _build_bass(notes: list[NoteEvent], bars: list[BarInfo], grid: BeatGrid,
 
 
 def _build_guitar(notes: list[NoteEvent], grid: BeatGrid, duration: float,
-                  tuning: str = "standard") -> TrackInfo | None:
+                  tuning: str = "standard", capo: int = 0) -> TrackInfo | None:
     """Полифоническая гитарная дорожка из MuScriptor: аккорды/двойные ноты."""
     notes = sorted(notes, key=lambda n: (n.start, n.pitch))
     out: list[NoteEvent] = []
@@ -504,7 +531,7 @@ def _build_guitar(notes: list[NoteEvent], grid: BeatGrid, duration: float,
             group.append(notes[j])
             j += 1
         pitches = sorted({n.pitch for n in group if 40 <= n.pitch <= 88})
-        fingers = assign_chord(pitches, tuning=tuning, max_fret=19) if pitches else None
+        fingers = assign_chord([p - capo for p in pitches], tuning=tuning, max_fret=19) if pitches else None
         if fingers:
             start = max(0.0, _quantize_time(notes[i].start, grid.tempo, 4))
             dur = max(0.08, min(2.0, max(n.duration for n in group)))
@@ -520,7 +547,7 @@ def _build_guitar(notes: list[NoteEvent], grid: BeatGrid, duration: float,
     return TrackInfo(
         id="guitar", name="Guitar (transcription)", name_ru="Гитара (транскрипция)",
         instrument="electric_guitar", midi_program=29, channel=3,
-        tuning=tuning_names(tuning), role="guitar", notes=out,
+        tuning=tuning_names(tuning), capo=capo, role="guitar", notes=out,
     )
 
 

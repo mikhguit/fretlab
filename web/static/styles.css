@@ -402,3 +402,6 @@ body.focus-mode .result-head{padding-top:10px}
 .backing-download{margin-left:auto;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--text);border-radius:7px;padding:7px 10px;font-size:9px;font-weight:700}
 .backing-download:hover{border-color:var(--amber);color:var(--amber)}
 .backing-status{font-size:9px;color:var(--muted2);margin-top:8px;min-height:13px}
+
+.midi-mix{display:flex;align-items:center;gap:4px;font-size:8px;color:var(--muted2);margin-right:2px}
+.midi-mix input{accent-color:var(--mint);width:12px;height:12px}

@@ -3,7 +3,7 @@ import json
 import mido
 
 from app.schemas import AnalysisResult, BarInfo, ChordEvent, DrumEvent, EngineInfo, KeyInfo, LyricLine, NoteEvent, TrackInfo
-from app.analysis.pipeline import _build_guitar
+from app.analysis.pipeline import _build_guitar, _build_lead, _build_rhythm
 from app.backing import build_backing
 from app.tab.chord_sheet import build_sheet
 from app.tab.lyrics_edit import update_lyrics
@@ -84,6 +84,27 @@ def test_muscriptor_guitar_track():
     assert all(n.string and n.fret is not None for n in track.notes)
 
 
+def test_capo_and_tuning_applied():
+    import numpy as np
+    from app.analysis.beats import BeatGrid
+    from app.schemas import NoteEvent
+
+    r = make_result(None)
+    grid = BeatGrid(tempo=120.0, beats=np.array([0.0, 0.5, 1.0, 1.5]),
+                    downbeats=np.array([0.0]), bars=[(0.0, 2.0)], time_signature=4)
+    no_capo = _build_rhythm(r.bars, grid, [], "standard", 0, None, tuning="standard")
+    with_capo = _build_rhythm(r.bars, grid, [], "standard", 2, None, tuning="standard")
+    assert with_capo.capo == 2
+    assert with_capo.notes and no_capo.notes
+    # sounding pitch stays the same; the shape/string changes under the capo
+    assert with_capo.notes[0].pitch == no_capo.notes[0].pitch
+    assert (with_capo.notes[0].fret, with_capo.notes[0].string) != (no_capo.notes[0].fret, no_capo.notes[0].string)
+    lead = _build_lead([NoteEvent(start=0.0, duration=0.4, pitch=70, velocity=90)],
+                       r.bars, grid, "drop_d", 2.0, capo=2)
+    assert lead is not None and lead.capo == 2
+    assert lead.tuning[-1].startswith("D")
+
+
 def test_backing_styles():
     r = make_result(None)
     for style in ("blues", "rock", "metal", "jazz", "ballad"):
@@ -102,6 +123,19 @@ def test_update_lyrics(tmp_path):
     assert result.lyrics[0].text == "Исправленная строка"
     assert "Исправленная строка" in (tmp_path / "chords_with_lyrics.txt").read_text(encoding="utf-8")
     assert "Исправленная строка" in (tmp_path / "lyrics.lrc").read_text(encoding="utf-8")
+
+
+def test_gp5_export(tmp_path):
+    import guitarpro as gp
+
+    r = make_result(tmp_path)
+    r.sheet = build_sheet(r)
+    files = render_all(r, r.bars, tmp_path)
+    assert "gp5" in files and files["gp5"].exists()
+    song = gp.parse(str(files["gp5"]))
+    assert song.title
+    assert len(song.tracks) >= 1
+    assert any(b.notes for t in song.tracks for m in t.measures for v in m.voices for b in v.beats)
 
 
 def test_midi_cyrillic_title(tmp_path):
